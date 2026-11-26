@@ -1,6 +1,6 @@
 <% layout('/layout/boilerplate') %>
 
-<div class="issue-page container py-4 py-lg-5">
+<div class="issue-page workspace-page">
 
   <%
     const fmt = (d) => d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
@@ -23,7 +23,7 @@
   %>
 
   <!-- Back navigation -->
-  <div class="mb-4">
+  <div class="workspace-back">
     <a href="/circulation" class="issue-back-link">
       <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>
       <span>Back to Circulation</span>
@@ -31,9 +31,9 @@
   </div>
 
   <!-- Heading -->
-  <div class="mb-4">
-    <h1 class="issue-title h3 fw-bold mb-1">Issue a Book</h1>
-    <p class="issue-subtitle mb-0">Create a new loan by selecting an eligible member and an available book.</p>
+  <div class="workspace-heading workspace-heading-stack">
+    <h1 class="issue-title h3 fw-bold mb-1">Issue a book</h1>
+    <p class="issue-subtitle mb-0">Choose a member and a title to open a 14-day loan.</p>
   </div>
 
   <% if (members.length === 0 || books.length === 0) { %>

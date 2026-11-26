@@ -1,232 +1,101 @@
-<% layout("/layout/boilerplate") %>
-
-<div class="shelfwise-hub container py-4 py-lg-5">
-  <!-- Dashboard heading -->
-  <section class="hub-hero mb-5">
-    <div
-      class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-4"
-    >
-      <div class="hub-hero-brand d-flex align-items-center gap-3">
-        <div class="hub-logo-frame">
-          <img
-            src="/assets/logo.png"
-            alt="ShelfWise"
-            width="60"
-            height="60"
-            class="hub-logo"
-          />
-        </div>
-
-        <div>
-          <h1 class="hub-hero-title h2 fw-bold mb-1">Library Operations</h1>
-          <p class="hub-hero-desc text-secondary mb-0">
-            Manage books, members, circulation, and fines from one place.
-          </p>
-        </div>
-      </div>
-
-      <div class="hub-hero-actions d-flex flex-wrap align-items-center gap-2">
-        <a href="/books" class="hub-hero-btn hub-hero-btn-secondary">
-          <i class="bi bi-search hub-btn-icon" aria-hidden="true"></i>
-          <span>Browse Catalog</span>
-        </a>
-
-        <a href="/books/new" class="hub-hero-btn hub-hero-btn-primary">
-          <i
-            class="bi bi-plus-lg hub-btn-icon hub-btn-icon-gold"
-            aria-hidden="true"
-          ></i>
-          <span>Add Book</span>
-        </a>
-      </div>
-    </div>
-  </section>
-
-  <!-- Frequently used operations -->
-  <section class="mb-5">
-    <div class="hub-section-heading mb-3">
-      <div>
-        <h2 class="h5 fw-bold mb-1">Quick Actions</h2>
-        <p class="text-secondary small mb-0">
-          Shortcuts for everyday library operations.
-        </p>
-      </div>
-    </div>
-
-    <div class="row g-3">
-      <!-- Issue book -->
-      <div class="col-12 col-sm-6 col-xl-3">
-        <a href="/circulation" class="hub-action-card h-100">
-          <div class="hub-action-icon">
-            <i class="bi bi-book-half"></i>
-          </div>
-
-          <h3 class="h6 fw-bold mb-2">Issue Details</h3>
-          <p class="small text-secondary mb-3">Manage Current Book Loans.</p>
-
-          <span class="hub-card-link">
-            Start issuing
-            <i class="bi bi-arrow-up-right ms-1"></i>
-          </span>
-        </a>
-      </div>
-
-      <!-- Return book -->
-
-      <!-- Current loans -->
-      <div class="col-12 col-sm-6 col-xl-3">
-        <a href="/fine" class="hub-action-card h-100">
-          <div class="hub-action-icon">
-            <i class="bi bi-arrow-left-right"></i>
-          </div>
-
-          <h3 class="h6 fw-bold mb-2">Fines</h3>
-          <p class="small text-secondary mb-3">
-            View fines that are hold by the members.
-          </p>
-
-          <span class="hub-card-link">
-            View fine records
-            <i class="bi bi-arrow-up-right ms-1"></i>
-          </span>
-        </a>
-      </div>
-
-      <!-- Overdue loans -->
-      <div class="col-12 col-sm-6 col-xl-3">
-        <a
-          href="/issues/overdue"
-          class="hub-action-card hub-action-card-alert h-100"
-        >
-          <div class="hub-action-icon hub-action-icon-gold">
-            <i class="bi bi-calendar2-week"></i>
-          </div>
-
-          <h3 class="h6 fw-bold mb-2">Overdue Books</h3>
-          <p class="small text-secondary mb-3">
-            Review late loans and check their overdue duration.
-          </p>
-
-          <span class="hub-card-link">
-            Review overdue loans
-            <i class="bi bi-arrow-up-right ms-1"></i>
-          </span>
-        </a>
+<% layout('/layout/boilerplate') %>
+<%
+  const paths = {
+    book: 'M3 4.5c3.2-.6 6 .1 9 2 3-1.9 5.8-2.6 9-2v14.3c-3.4-.5-6.2.1-9 1.8-2.8-1.7-5.6-2.3-9-1.8z M12 6.5v14',
+    users: 'M16 20v-1.8c0-2.4-2-4.2-4.6-4.2H8.1c-2.5 0-4.6 1.8-4.6 4.2V20 M13.5 7.7a3.7 3.7 0 1 1-7.4 0 3.7 3.7 0 0 1 7.4 0z M20.7 20v-1.8a4 4 0 0 0-3.2-3.9 M16.3 4.3a3.7 3.7 0 0 1 0 7',
+    circulation: 'M3.5 7h16.8m-4.5-4.5L20.3 7l-4.5 4.5 M20.5 17H3.7m4.5-4.5L3.7 17l4.5 4.5',
+    clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0z M12 6.5v5.7l3.6 2.1',
+    arrow: 'M5 12h14m-5.5-5.5L19 12l-5.5 5.5',
+    diagonal: 'M6.5 17.5l11-11m-10 0h10v10',
+    chevron: 'M9 6l6 6-6 6',
+    issue: 'M3 6.5c3-.6 5.4.1 8 1.6 2.6-1.5 5-2.2 8-1.6v5 M3 6.5v12c3-.5 5.5.1 8 1.7V8.1 M11 20.2c1.1-.6 2-.9 3.2-1.3 M18.5 13.3v7.4m-3.7-3.7h7.4',
+    member: 'M14.2 7.7a3.7 3.7 0 1 1-7.4 0 3.7 3.7 0 0 1 7.4 0z M3 20v-1.8c0-2.3 2-4.2 4.6-4.2H12c1.4 0 2.6.5 3.5 1.3 M19.2 7.5v7m-3.5-3.5h7',
+    fine: 'M5 3.5l2 .9 2-.9 3 .9 3-.9 2 .9 2-.9v17l-2-1-2 1-3-1-3 1-2-1-2 1z M8.5 9h7m-7 4h5',
+  };
+  function icon(name) {
+    return `<svg class="desk-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${paths[name]}"/></svg>`;
+  }
+  const metrics = [
+    { label: 'Catalog titles', value: stats.titles, href: '/books', icon: 'book', tone: 'sage' },
+    { label: 'Library members', value: stats.members, href: '/members', icon: 'users', tone: 'gold' },
+    { label: 'Active loans', value: stats.loans, href: '/circulation', icon: 'circulation', tone: 'blue' },
+    { label: 'Overdue loans', value: stats.overdue, href: '/circulation?tab=overdue', icon: 'clock', tone: 'clay' },
+  ];
+  const shortcuts = [
+    { label: 'Add a book', href: '/books/new', icon: 'issue', tone: 'sage' },
+    { label: 'Register a member', href: '/members/new', icon: 'member', tone: 'gold' },
+    { label: 'Review fines', href: '/fine', icon: 'fine', tone: 'clay' },
+  ];
+%>
+<div class="library-desk">
+  <section class="desk-hero" aria-labelledby="desk-heading">
+    <div class="desk-art" aria-hidden="true"><img src="/assets/reading-room.webp" alt="" fetchpriority="high" /></div>
+    <div class="desk-intro">
+      <span class="desk-eyebrow">Library workspace</span>
+      <h1 id="desk-heading">Library overview</h1>
+      <p>Your collection, members, and lending activity in one place.</p>
+      <div class="desk-hero-actions">
+        <a class="desk-primary" href="/circulation/issue"><%- icon('issue') %> Issue a book</a>
+        <a class="desk-secondary" href="/books">Browse catalog <%- icon('arrow') %></a>
       </div>
     </div>
   </section>
 
-  <!-- Management sections -->
-  <section class="mb-5">
-    <div class="hub-section-heading mb-3">
-      <div>
-        <h2 class="h5 fw-bold mb-1">Manage Your Library</h2>
-        <p class="text-secondary small mb-0">
-          Access the catalog, member records, and financial records.
-        </p>
+  <section class="desk-metrics" aria-label="Library totals">
+    <% for (const metric of metrics) { %>
+      <a class="desk-metric" href="<%= metric.href %>">
+        <span class="desk-metric-top"><span class="desk-iconbox desk-tone-<%= metric.tone %>"><%- icon(metric.icon) %></span><span class="desk-metric-link"><%- icon('diagonal') %></span></span>
+        <strong class="desk-number"><%= Number(metric.value).toLocaleString('en-IN') %></strong>
+        <span class="desk-metric-label"><%= metric.label %></span>
+      </a>
+    <% } %>
+  </section>
+
+  <div class="desk-panels">
+    <section id="circulation-activity" class="desk-panel desk-chart-panel" aria-labelledby="activity-title">
+      <div class="desk-panel-head">
+        <h2 id="activity-title">Circulation activity</h2>
+        <nav class="desk-periods" aria-label="Circulation chart period">
+          <% for (const length of [7, 28]) { %><a href="/?period=<%= length %>#circulation-activity" <%- period === length ? 'aria-current="true"' : '' %>><%= length %> days</a><% } %>
+        </nav>
       </div>
-    </div>
-
-    <div class="row g-4">
-      <!-- Catalog management -->
-      <div class="col-12 col-lg-4">
-        <div class="hub-management-panel h-100">
-          <div class="hub-panel-heading">
-            <div class="hub-action-icon">
-              <i class="bi bi-collection"></i>
-            </div>
-
-            <div>
-              <h3 class="h6 fw-bold mb-1">Catalog & Inventory</h3>
-              <p class="small text-secondary mb-0">
-                Book records and availability.
-              </p>
-            </div>
+      <div class="desk-chart-legend"><span><i></i>Issued</span><span><i></i>Returned</span></div>
+      <div class="desk-chart" aria-label="<%= period %>-day circulation. Focus a column to read the counts.">
+        <div class="desk-plot">
+          <div class="desk-gridlines" aria-hidden="true"><% for (const tick of chart.ticks) { %><div><span><%= tick %></span></div><% } %></div>
+          <div class="desk-bars" style="--desk-columns: <%= chart.buckets.length %>">
+            <% chart.buckets.forEach((bucket, index) => { %>
+              <div tabindex="0" role="img" class="desk-bar-group" style="--desk-delay: <%= index * 35 %>ms" aria-label="<%= bucket.range %>, <%= bucket.issued %> issued, <%= bucket.returned %> returned">
+                <span class="desk-bar desk-issued" style="height: <%= bucket.issued / chart.max * 100 %>%"></span><span class="desk-bar desk-returned" style="height: <%= bucket.returned / chart.max * 100 %>%"></span>
+                <span class="desk-tooltip" aria-hidden="true"><strong><%= bucket.range %></strong><%= bucket.issued %> issued · <%= bucket.returned %> returned</span>
+              </div>
+            <% }) %>
           </div>
-
-          <div class="hub-link-list">
-            <a href="/books" class="hub-list-link">
-              <span>
-                <i class="bi bi-book me-2"></i>
-                View and Search Books
-              </span>
-              <i class="bi bi-chevron-right"></i>
-            </a>
-
-            <a href="/books/new" class="hub-list-link">
-              <span>
-                <i class="bi bi-plus-circle me-2"></i>
-                Add New Book
-              </span>
-              <i class="bi bi-chevron-right"></i>
-            </a>
-          </div>
+          <% if (!chart.hasActivity) { %><span class="desk-chart-empty">No checkouts or returns in this period.</span><% } %>
         </div>
+        <div class="desk-chart-labels" style="--desk-columns: <%= chart.buckets.length %>" aria-hidden="true"><% for (const bucket of chart.buckets) { %><span><%= bucket.label %></span><% } %></div>
       </div>
+    </section>
 
-      <!-- Member management -->
-      <div class="col-12 col-lg-4">
-        <div class="hub-management-panel h-100">
-          <div class="hub-panel-heading">
-            <div class="hub-action-icon">
-              <i class="bi bi-people"></i>
-            </div>
-
-            <div>
-              <h3 class="h6 fw-bold mb-1">Member Management</h3>
-              <p class="small text-secondary mb-0">
-                Student and faculty records.
-              </p>
-            </div>
-          </div>
-
-          <div class="hub-link-list">
-            <a href="/members" class="hub-list-link">
-              <span>
-                <i class="bi bi-person-lines-fill me-2"></i>
-                View Members
-              </span>
-              <i class="bi bi-chevron-right"></i>
-            </a>
-
-            <a href="/members/new" class="hub-list-link">
-              <span>
-                <i class="bi bi-person-plus me-2"></i>
-                Register Member
-              </span>
-              <i class="bi bi-chevron-right"></i>
-            </a>
-          </div>
-        </div>
+    <section class="desk-panel desk-shortcuts" aria-labelledby="shortcut-title">
+      <div class="desk-panel-head"><h2 id="shortcut-title">Quick actions</h2></div>
+      <div class="desk-shortcut-list">
+        <% for (const shortcut of shortcuts) { %><a href="<%= shortcut.href %>"><span class="desk-iconbox desk-tone-<%= shortcut.tone %>"><%- icon(shortcut.icon) %></span><span><%= shortcut.label %></span><%- icon('chevron') %></a><% } %>
       </div>
+    </section>
+  </div>
 
-      <!-- Fine management -->
-      <div class="col-12 col-lg-4">
-        <div class="hub-management-panel h-100">
-          <div class="hub-panel-heading">
-            <div class="hub-action-icon hub-action-icon-gold">
-              <i class="bi bi-wallet2"></i>
-            </div>
-
-            <div>
-              <h3 class="h6 fw-bold mb-1">Fine Management</h3>
-              <p class="small text-secondary mb-0">
-                Overdue charges and payment status.
-              </p>
-            </div>
-          </div>
-
-          <div class="hub-link-list">
-            <a href="/fines" class="hub-list-link">
-              <span>
-                <i class="bi bi-receipt me-2"></i>
-                View Fine Records
-              </span>
-              <i class="bi bi-chevron-right"></i>
-            </a>
-          </div>
-        </div>
+  <section class="desk-panel desk-recent" aria-labelledby="recent-title">
+    <div class="desk-panel-head"><h2 id="recent-title">Recent transactions</h2><a class="desk-text-link" href="/circulation?tab=all">View all <%- icon('arrow') %></a></div>
+    <% if (recent.length) { %>
+      <div class="desk-table-scroll" tabindex="0" role="region" aria-label="Recent transactions">
+        <table><thead><tr><th scope="col">Book</th><th scope="col">Member</th><th scope="col">Last activity</th><th scope="col">Status</th></tr></thead>
+          <tbody><% for (const loan of recent) { %><tr>
+            <td><a href="/books/<%= loan.book_id %>"><%= loan.title %></a></td><td><a href="/members/<%= loan.member_id %>"><%= loan.name %></a></td><td><%= loan.activity_date %></td>
+            <td><span class="desk-status <%= loan.status === 'Returned' ? 'desk-tone-sage' : loan.status === 'Overdue' ? 'desk-tone-clay' : 'desk-tone-blue' %>"><%= loan.status %></span></td>
+          </tr><% } %></tbody>
+        </table>
       </div>
-    </div>
+    <% } else { %><p class="desk-empty-recent">Your first checkout will appear here. <a href="/circulation/issue">Issue a book</a></p><% } %>
   </section>
 </div>

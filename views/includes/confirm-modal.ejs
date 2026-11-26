@@ -66,6 +66,7 @@
 
       // Ensure form passes HTML5 / Bootstrap validity before confirming
       if (typeof form.checkValidity === 'function' && !form.checkValidity()) {
+        e.preventDefault();
         form.classList.add('was-validated');
         if (typeof form.reportValidity === 'function') {
           form.reportValidity();

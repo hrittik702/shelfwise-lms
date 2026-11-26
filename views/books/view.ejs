@@ -1,6 +1,6 @@
 <% layout('/layout/boilerplate') %>
 
-<div class="book-detail-page container py-4 py-lg-5">
+<div class="book-detail-page workspace-page">
   <%
     const fmt = (d) => d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
     const total = Number(book.total_copies) || 0;
@@ -11,7 +11,7 @@
   %>
 
   <!-- Back navigation -->
-  <div class="mb-4">
+  <div class="workspace-back">
     <a href="/books" class="books-back-link">
       <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>
       <span>Back to Book Catalog</span>
@@ -19,7 +19,7 @@
   </div>
 
   <!-- Header & Actions -->
-  <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-start gap-3 mb-4">
+  <div class="workspace-heading">
     <div>
       <h1 class="books-title h3 fw-bold mb-1"><%= book.title %></h1>
       <p class="books-subtitle mb-0 text-secondary">

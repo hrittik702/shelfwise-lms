@@ -1,4 +1,5 @@
 -- Category Data
+SELECT * from book_details;
 INSERT INTO category (category_name)
 VALUES ('Programming'),
     ('Data Structures'),

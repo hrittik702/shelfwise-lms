@@ -1,5 +1,5 @@
 <% layout('/layout/boilerplate') %>
-<div class="circ-page container py-4 py-lg-5">
+<div class="circ-page workspace-page">
   <%
     const fmt = (d) => d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
     const FINE_PER_DAY = 2;
@@ -8,105 +8,53 @@
 
   <!-- Page heading -->
   <div
-    class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4"
+    class="workspace-heading"
   >
     <div>
-      <h1 class="circ-title h3 fw-bold mb-1">Circulation &amp; Transactions</h1>
+      <h1 class="circ-title h3 fw-bold mb-1">Circulation</h1>
       <p class="text-secondary mb-0">
-        Monitor active loans, track returns, and audit overdue penalties.
+        Track checkouts, review due dates, and record returns.
       </p>
     </div>
     <div class="d-flex align-items-center gap-2">
       <a href="/fine" class="btn btn-outline-secondary btn-sm px-3">
         <i class="bi bi-receipt me-1" aria-hidden="true"></i>
-        <span>Fine Ledger</span>
+        <span>Fine ledger</span>
       </a>
       <a href="/circulation/issue" class="circ-btn-primary">
         <i class="bi bi-plus-lg circ-btn-icon-gold me-1" aria-hidden="true"></i>
-        <span>New Transaction</span>
+        <span>Issue a book</span>
       </a>
     </div>
   </div>
 
-  <!-- Summary Cards -->
-  <div class="row g-3 mb-4">
-    <div class="col-12 col-md-4">
-      <div class="circ-summary-card p-3 p-md-4 h-100 bg-white">
-        <div class="text-secondary small fw-medium mb-1">Active Loans</div>
-        <div class="fs-2 fw-bold circ-count-active"><%= activeCount %></div>
-        <div class="small text-secondary mt-1">Books currently with members</div>
-      </div>
-    </div>
-    <div class="col-12 col-md-4">
-      <div
-        class="circ-summary-card p-3 p-md-4 h-100 bg-white <%= overdueCount > 0 ? 'circ-card-overdue' : '' %>"
-      >
-        <div class="text-secondary small fw-medium mb-1">Overdue Loans</div>
-        <div
-          class="fs-2 fw-bold <%= overdueCount > 0 ? 'circ-count-overdue' : 'text-secondary' %>"
-        >
-          <%= overdueCount %>
-        </div>
-        <div class="small <%= overdueCount > 0 ? 'text-danger' : 'text-secondary' %> mt-1">
-          <%= overdueCount > 0 ? 'Accumulating daily late fees' : 'No overdue loans' %>
-        </div>
-      </div>
-    </div>
-    <div class="col-12 col-md-4">
-      <div
-        class="circ-summary-card p-3 p-md-4 h-100 bg-white <%= dueTodayCount > 0 ? 'circ-card-due-today' : '' %>"
-      >
-        <div class="text-secondary small fw-medium mb-1">Due Today</div>
-        <div
-          class="fs-2 fw-bold <%= dueTodayCount > 0 ? 'circ-count-due-today' : 'text-secondary' %>"
-        >
-          <%= dueTodayCount %>
-        </div>
-        <div class="small text-secondary mt-1">Expected for return today</div>
-      </div>
-    </div>
-  </div>
+  <%- include('../includes/workspace-metrics', { items: [
+    { label: 'Active loans', value: activeCount, icon: 'book', tone: 'forest' },
+    { label: 'Overdue loans', value: overdueCount, icon: 'clock-history', tone: 'clay' },
+    { label: 'Due today', value: dueTodayCount, icon: 'calendar-event', tone: 'gold' }
+  ] }) %>
 
-  <!-- Filter Tabs -->
-  <div class="d-flex flex-wrap gap-2 mb-3">
-    <a
-      href="/circulation?tab=active"
-      class="btn btn-sm <%= tab === 'active' ? 'btn-success' : 'btn-outline-secondary' %>"
-    >
-      <i class="bi bi-book me-1" aria-hidden="true"></i>
-      Active Loans (<%= activeCount %>)
-    </a>
-    <a
-      href="/circulation?tab=overdue"
-      class="btn btn-sm <%= tab === 'overdue' ? 'btn-danger' : 'btn-outline-secondary' %>"
-    >
-      <i class="bi bi-clock-history me-1" aria-hidden="true"></i>
-      Overdue Only (<%= overdueCount %>)
-    </a>
-    <a
-      href="/circulation?tab=returned"
-      class="btn btn-sm <%= tab === 'returned' ? 'btn-success' : 'btn-outline-secondary' %>"
-    >
-      <i class="bi bi-box-arrow-in-down me-1" aria-hidden="true"></i>
-      Returned History (<%= returnedCount %>)
-    </a>
-    <a
-      href="/circulation?tab=all"
-      class="btn btn-sm <%= tab === 'all' ? 'btn-dark' : 'btn-outline-secondary' %>"
-    >
-      <i class="bi bi-list-ul me-1" aria-hidden="true"></i>
-      All Transactions (<%= allCount %>)
-    </a>
-  </div>
+  <nav class="loan-tabs" aria-label="Filter circulation records">
+    <% [
+      { key: 'active', label: 'Active loans', count: activeCount },
+      { key: 'overdue', label: 'Overdue', count: overdueCount },
+      { key: 'returned', label: 'Returned', count: returnedCount },
+      { key: 'all', label: 'All transactions', count: allCount }
+    ].forEach(({ key, label, count }) => { %>
+      <a href="/circulation?tab=<%= key %>" <% if (tab === key) { %>aria-current="page"<% } %>>
+        <%= label %> <span><%= count %></span>
+      </a>
+    <% }) %>
+  </nav>
 
   <!-- Responsive table -->
   <div
-    class="table-responsive circ-table-wrapper rounded-3 shadow-sm border mb-3"
+    class="table-responsive directory-table" tabindex="0" role="region" aria-label="Circulation records"
   >
     <table class="table table-hover table-striped align-middle mb-0 circ-table">
+      <caption class="visually-hidden">Circulation records</caption>
       <thead>
         <tr>
-          <th scope="col" class="ps-3 text-center" style="width: 48px">S.No</th>
           <th scope="col">Book Title</th>
           <th scope="col">Member</th>
           <th scope="col" class="text-center">Issued On</th>
@@ -118,16 +66,12 @@
       </thead>
       <tbody>
         <% if (issues.length > 0) { %>
-          <% issues.forEach((issue, index) => {
+          <% issues.forEach((issue) => {
             const isReturned = Boolean(issue.return_date);
             const days = Number(issue.days_overdue) || 0;
             const fine = days > 0 ? days * FINE_PER_DAY : 0;
           %>
-          <tr>
-            <td class="ps-3 text-center text-secondary small">
-              <%= index + 1 %>
-            </td>
-
+          <tr class="loan-row">
             <td class="fw-semibold">
               <a
                 href="/books/<%= issue.book_id %>"
@@ -136,12 +80,13 @@
               >
                 <%= issue.book_title %>
               </a>
+              <span class="record-id">Loan #<%= issue.issue_id %></span>
               <% if (issue.isbn) { %>
                 <div class="text-secondary small font-monospace">ISBN: <%= issue.isbn %></div>
               <% } %>
             </td>
 
-            <td>
+            <td data-label="Member">
               <a href="/members/<%= issue.member_id %>" class="link-subtle fw-medium">
                 <%= issue.member_name %>
               </a>
@@ -152,11 +97,11 @@
               </span>
             </td>
 
-            <td class="text-center small text-nowrap font-monospace">
+            <td data-label="Issued" class="text-center small text-nowrap">
               <%= fmt(issue.issue_date) %>
             </td>
 
-            <td class="text-center text-nowrap">
+            <td data-label="Loan status" class="text-center text-nowrap">
               <% if (isReturned) { %>
                 <span class="circ-status-badge circ-status-active" title="Returned on <%= fmt(issue.return_date) %>">
                   <i class="bi bi-box-arrow-in-down me-1" aria-hidden="true"></i>Returned <%= fmt(issue.return_date) %>
@@ -176,7 +121,7 @@
               <% } %>
             </td>
 
-            <td class="text-center text-nowrap">
+            <td data-label="Fine" class="text-center text-nowrap">
               <% if (issue.fine_amount) { %>
                 <% if (issue.fine_paid_status === 'paid') { %>
                   <span class="badge text-bg-success-subtle text-success border border-success-subtle font-monospace" title="Settled on <%= fmt(issue.fine_paid_date) %>">
@@ -196,7 +141,7 @@
               <% } %>
             </td>
 
-            <td class="small text-secondary"><%= issue.staff_name || 'Staff' %></td>
+            <td data-label="Issued by" class="small text-secondary"><%= issue.staff_name || 'Staff' %></td>
 
             <td class="text-end pe-3 text-nowrap">
               <% if (!isReturned) { %>
@@ -227,7 +172,7 @@
           <% }) %>
         <% } else { %>
           <tr>
-            <td colspan="8" class="text-center py-5">
+            <td colspan="7" class="text-center py-5">
               <div class="circ-empty-icon mb-2">
                 <i
                   class="bi bi-journal-check fs-2 text-secondary"

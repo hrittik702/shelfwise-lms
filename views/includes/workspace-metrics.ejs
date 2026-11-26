@@ -1,0 +1,14 @@
+<dl class="workspace-metrics" style="--metric-columns: <%= items.length %>">
+  <% items.forEach(({ label, value, icon, tone, detail }) => { %>
+    <div class="workspace-metric">
+      <dt>
+        <span class="metric-icon metric-icon-<%= tone %>" aria-hidden="true">
+          <i class="bi bi-<%= icon %>"></i>
+        </span>
+        <span><%= label %></span>
+      </dt>
+      <dd><%= value %></dd>
+      <% if (detail) { %><dd class="metric-detail"><%= detail %></dd><% } %>
+    </div>
+  <% }) %>
+</dl>

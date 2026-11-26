@@ -1,6 +1,6 @@
 <% layout('/layout/boilerplate') %>
 
-<div class="member-form-page container py-4 py-lg-5">
+<div class="member-form-page workspace-page">
   <%
     const fmt = (d) => d
       ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
@@ -8,7 +8,7 @@
   %>
 
   <!-- Back navigation -->
-  <div class="mb-4">
+  <div class="workspace-back">
     <a href="/members/<%= member.member_id %>" class="members-back-link">
       <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>
       <span>Back to Member Details</span>
@@ -16,8 +16,8 @@
   </div>
 
   <!-- Heading -->
-  <div class="mb-4">
-    <h1 class="members-title h3 fw-bold mb-1">Update Member</h1>
+  <div class="workspace-heading workspace-heading-stack">
+    <h1 class="members-title h3 fw-bold mb-1">Edit member</h1>
     <p class="members-subtitle mb-0 text-secondary">
       Review and update member contact and membership information.
     </p>

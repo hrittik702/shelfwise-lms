@@ -1,6 +1,6 @@
 <% layout('/layout/boilerplate') %>
 
-<div class="member-detail-page container py-4 py-lg-5">
+<div class="member-detail-page workspace-page">
   <% const fmt = (d) => d ? new Date(d).toLocaleDateString('en-IN', { day:
   '2-digit', month: 'short', year: 'numeric' }) : '—'; const maxLoans =
   member.member_type === 'faculty' ? 5 : 3; const active =
@@ -12,7 +12,7 @@
   activeLoans : []; %>
 
   <!-- Back navigation -->
-  <div class="mb-4">
+  <div class="workspace-back">
     <a href="/members" class="members-back-link">
       <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>
       <span>Back to Members</span>
@@ -21,7 +21,7 @@
 
   <!-- Header & Actions -->
   <div
-    class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-start gap-3 mb-4"
+    class="workspace-heading"
   >
     <div>
       <h1 class="members-title h3 fw-bold mb-1"><%= member.name %></h1>

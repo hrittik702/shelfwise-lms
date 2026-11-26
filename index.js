@@ -18,6 +18,7 @@ const membersRouter = require('./routes/members.js');
 const staffRouter = require('./routes/staff.js');
 const circulationRouter = require('./routes/circulation.js');
 const fineRouter = require('./routes/fine.js');
+const dashboardRouter = require('./routes/dashboard.js');
 
 const app = express();
 const port = process.env.PORT || 4000;
@@ -26,6 +27,16 @@ const port = process.env.PORT || 4000;
 app.engine('ejs', ejsMate);
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
+// Serve the UI libraries with the application, including on campus networks without a CDN.
+const vendorAssets = {
+  bootstrap: 'bootstrap/dist',
+  icons: 'bootstrap-icons/font',
+  'dm-sans': '@fontsource/dm-sans/files',
+  'dm-serif': '@fontsource/dm-serif-text/files',
+};
+for (const [url, directory] of Object.entries(vendorAssets)) {
+  app.use('/vendor/' + url, express.static(path.join(__dirname, 'node_modules', directory)));
+}
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/favicon.ico', (req, res) => res.status(204).end());
 app.use(express.urlencoded({ extended: true }));
@@ -65,6 +76,7 @@ app.use(
 // Flash messages
 app.use(flash());
 app.use((req, res, next) => {
+  res.locals.requestPath = req.path;
   res.locals.success = req.flash('success');
   res.locals.error = req.flash('error');
   res.locals.warning = req.flash('warning');
@@ -91,9 +103,7 @@ app.use('/circulation', circulationRouter);
 app.use('/fine', fineRouter);
 app.use('/fines', fineRouter);
 
-app.get('/', (req, res) => {
-  res.render('index.ejs');
-});
+app.use('/', dashboardRouter);
 
 // All page Error Checking
 app.all('/{*splat}', (req, res, next) => {

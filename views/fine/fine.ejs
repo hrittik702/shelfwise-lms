@@ -1,15 +1,15 @@
 <% layout('/layout/boilerplate') %>
 
-<div class="fine-page container py-4 py-lg-5">
+<div class="fine-page workspace-page">
   <%
     const fmt = (d) => d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
   %>
 
   <!-- Page Heading -->
-  <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4">
+  <div class="workspace-heading">
     <div>
-      <h1 class="fine-title h3 fw-bold mb-1">Fine Transactions</h1>
-      <p class="text-secondary mb-0">Monitor overdue penalties, collect fees, and manage library accounts.</p>
+      <h1 class="fine-title h3 fw-bold mb-1">Fine ledger</h1>
+      <p class="text-secondary mb-0">Review library charges and record payments.</p>
     </div>
     <div class="d-flex align-items-center gap-2">
       <button
@@ -19,7 +19,7 @@
         data-bs-target="#recordFineModal"
       >
         <i class="bi bi-plus-lg fine-btn-icon-gold me-1" aria-hidden="true"></i>
-        <span>Assess Fine</span>
+        <span>Assess a fine</span>
       </button>
       <a href="/circulation" class="fine-btn-secondary">
         <i class="bi bi-arrow-left-right me-1" aria-hidden="true"></i>
@@ -28,58 +28,12 @@
     </div>
   </div>
 
-  <!-- Summary Cards -->
-  <div class="row g-3 mb-4">
-    <div class="col-6 col-md-3">
-      <div class="fine-summary-card p-3 p-md-4 h-100 bg-white <%= stats.unpaidAmount > 0 ? 'fine-card-unpaid' : '' %>">
-        <div class="text-secondary small fw-medium mb-1">Outstanding Dues</div>
-        <div class="fs-2 fw-bold <%= stats.unpaidAmount > 0 ? 'text-danger font-monospace' : 'text-dark font-monospace' %>">
-          ₹<%= stats.unpaidAmount.toLocaleString('en-IN') %>
-        </div>
-        <div class="small <%= stats.unpaidAmount > 0 ? 'text-danger' : 'text-secondary' %> mt-1">
-          <%= stats.unpaidCount %> unpaid <%= stats.unpaidCount === 1 ? 'account' : 'accounts' %>
-        </div>
-      </div>
-    </div>
-
-    <div class="col-6 col-md-3">
-      <div class="fine-summary-card p-3 p-md-4 h-100 bg-white">
-        <div class="text-secondary small fw-medium mb-1">Collected Revenue</div>
-        <div class="fs-2 fw-bold text-success font-monospace">
-          ₹<%= stats.paidAmount.toLocaleString('en-IN') %>
-        </div>
-        <div class="small text-secondary mt-1">
-          <%= stats.paidCount %> <%= stats.paidCount === 1 ? 'fee' : 'fees' %> settled
-        </div>
-      </div>
-    </div>
-
-    <div class="col-6 col-md-3">
-      <div class="fine-summary-card p-3 p-md-4 h-100 bg-white">
-        <div class="text-secondary small fw-medium mb-1">Total Assessed</div>
-        <div class="fs-2 fw-bold text-dark font-monospace">
-          ₹<%= stats.totalAmount.toLocaleString('en-IN') %>
-        </div>
-        <div class="small text-secondary mt-1">
-          Across <%= stats.totalFines %> <%= stats.totalFines === 1 ? 'record' : 'records' %>
-        </div>
-      </div>
-    </div>
-
-    <div class="col-6 col-md-3">
-      <div class="fine-summary-card p-3 p-md-4 h-100 bg-white <%= stats.activeOverdueLoansCount > 0 ? 'fine-card-overdue' : '' %>">
-        <div class="text-secondary small fw-medium mb-1">Active Overdue Loans</div>
-        <div class="fs-2 fw-bold <%= stats.activeOverdueLoansCount > 0 ? 'text-warning-emphasis' : 'text-dark' %> font-monospace">
-          <%= stats.activeOverdueLoansCount %>
-        </div>
-        <div class="small text-secondary mt-1">
-          <a href="/circulation" class="text-decoration-none">
-            Review circulation &rarr;
-          </a>
-        </div>
-      </div>
-    </div>
-  </div>
+  <%- include('../includes/workspace-metrics', { items: [
+    { label: 'Outstanding dues', value: '₹' + stats.unpaidAmount.toLocaleString('en-IN'), detail: stats.unpaidCount + ' unpaid ' + (stats.unpaidCount === 1 ? 'charge' : 'charges'), icon: 'receipt', tone: 'clay' },
+    { label: 'Collected', value: '₹' + stats.paidAmount.toLocaleString('en-IN'), detail: stats.paidCount + ' settled', icon: 'wallet2', tone: 'forest' },
+    { label: 'Assessed', value: '₹' + stats.totalAmount.toLocaleString('en-IN'), detail: stats.totalFines + ' in ledger', icon: 'journal-check', tone: 'blue' },
+    { label: 'Active overdue loans', value: stats.activeOverdueLoansCount, icon: 'clock-history', tone: 'gold' }
+  ] }) %>
 
   <!-- Active Overdue Loans Notice Banner (if applicable) -->
   <% if (stats.activeOverdueLoansCount > 0) { %>
@@ -90,14 +44,15 @@
           There <%= stats.activeOverdueLoansCount === 1 ? 'is' : 'are' %> currently <strong><%= stats.activeOverdueLoansCount %> unreturned <%= stats.activeOverdueLoansCount === 1 ? 'loan' : 'loans' %></strong> past due date in circulation. Overdue fines accumulate at ₹2/day and are recorded upon book return.
         </div>
       </div>
-      <a href="/circulation" class="btn btn-outline-dark btn-sm px-3">
+      <a href="/circulation?tab=overdue" class="btn btn-outline-dark btn-sm px-3">
         View Overdue Loans
       </a>
     </div>
   <% } %>
 
   <!-- Search & Filter Controls -->
-  <div class="card border-0 shadow-sm rounded-4 p-3 mb-4 bg-white">
+  <section class="directory-surface" aria-label="Fine transactions records">
+  <div class="workspace-filters">
     <div class="row g-2 align-items-center">
       <div class="col-12 col-md-4">
         <div class="fine-search-box">
@@ -107,7 +62,7 @@
             type="search"
             id="fineDirectorySearch"
             class="form-control form-control-sm fine-search-input"
-            placeholder="Search by member, book title, fine ID, phone, or ISBN..."
+            placeholder="Search member, title, or fine details"
             aria-label="Search fines"
           >
         </div>
@@ -116,7 +71,7 @@
       <div class="col-6 col-md-3">
         <label for="fineStatusFilter" class="visually-hidden">Filter by status</label>
         <select id="fineStatusFilter" class="form-select form-select-sm" aria-label="Filter by payment status">
-          <option value="">All Payment (Unpaid &amp; Paid)</option>
+          <option value="">All payments</option>
           <option value="unpaid">Unpaid Dues Only</option>
           <option value="paid">Settled / Paid Only</option>
         </select>
@@ -125,7 +80,7 @@
       <div class="col-6 col-md-3">
         <label for="fineReturnFilter" class="visually-hidden">Filter by return status</label>
         <select id="fineReturnFilter" class="form-select form-select-sm" aria-label="Filter by return status">
-          <option value="">All Books (On Loan &amp; Returned)</option>
+          <option value="">All return statuses</option>
           <option value="unreturned">Book On Loan (Not Returned)</option>
           <option value="returned">Book Returned</option>
         </select>
@@ -140,11 +95,11 @@
   </div>
 
   <!-- Fine Transactions Table -->
-  <div class="table-responsive fine-table-wrapper rounded-3 shadow-sm border mb-3">
+  <div class="table-responsive directory-table" tabindex="0" role="region" aria-label="Fine transactions">
     <table class="table table-hover table-striped align-middle mb-0 fine-table" id="fineTable">
+      <caption class="visually-hidden">Fine transactions</caption>
       <thead>
         <tr>
-          <th scope="col" class="ps-3 text-center" style="width: 55px;">S.No.</th>
           <th scope="col" class="text-center" style="width: 85px;">Fine ID</th>
           <th scope="col">Member</th>
           <th scope="col">Book Title</th>
@@ -156,7 +111,7 @@
       </thead>
       <tbody>
         <% if (fines.length > 0) { %>
-          <% fines.forEach((fine, index) => { %>
+          <% fines.forEach((fine) => { %>
             <%
               const isUnpaid = fine.paid_status === 'unpaid';
               const daysLate = Math.max(0, Number(fine.days_overdue) || 0);
@@ -173,13 +128,11 @@
               data-role="<%= (fine.member_type || '').toLowerCase() %>"
               data-returned="<%= fine.return_date ? 'returned' : 'unreturned' %>"
             >
-              <td class="ps-3 text-center text-secondary small"><%= index + 1 %></td>
-
               <td class="text-center font-monospace small fw-semibold text-secondary">
                 #<%= fine.fine_id %>
               </td>
 
-              <td>
+              <td data-label="Member">
                 <div class="fw-semibold">
                   <a href="/members/<%= fine.member_id %>" class="fine-link text-decoration-none" title="View <%= fine.member_name %> profile">
                     <%= fine.member_name %>
@@ -193,7 +146,7 @@
                 </div>
               </td>
 
-              <td>
+              <td data-label="Book">
                 <div class="fw-medium text-dark text-break">
                   <a href="/books/<%= fine.book_id %>" class="fine-link text-decoration-none" title="View book details">
                     <%= fine.book_title %>
@@ -204,7 +157,7 @@
                 </div>
               </td>
 
-              <td class="small">
+              <td data-label="Due &amp; return" class="small">
                 <div class="text-secondary mb-1">
                   Due: <span class="text-dark fw-medium"><%= fmt(fine.due_date) %></span>
                 </div>
@@ -229,13 +182,13 @@
                 <% } %>
               </td>
 
-              <td class="text-end">
+              <td data-label="Amount" class="text-end">
                 <span class="font-monospace fw-bold fs-6 <%= isUnpaid ? 'text-danger' : 'text-dark' %>">
                   ₹<%= fine.amount %>
                 </span>
               </td>
 
-              <td class="text-center text-nowrap">
+              <td data-label="Payment" class="text-center text-nowrap">
                 <% if (isUnpaid) { %>
                   <span class="circ-status-badge circ-status-overdue" title="Overdue fee pending collection">
                     <i class="bi bi-clock-history me-1" aria-hidden="true"></i>Unpaid
@@ -300,7 +253,7 @@
           <% }) %>
         <% } else { %>
           <tr>
-            <td colspan="8" class="text-center py-5">
+            <td colspan="7" class="text-center py-5">
               <i class="bi bi-shield-check fs-2 text-success mb-2 d-block" aria-hidden="true"></i>
               <h2 class="h5 fw-bold mb-1 text-dark">No Fine Transactions</h2>
               <p class="text-secondary small mb-3">All member accounts are currently in good standing with zero assessed dues.</p>
@@ -311,7 +264,7 @@
           </tr>
         <% } %>
         <tr id="fineSearchEmpty" class="d-none">
-          <td colspan="8" class="text-center py-5">
+          <td colspan="7" class="text-center py-5">
             <i class="bi bi-search fs-3 text-secondary mb-2 d-block" aria-hidden="true"></i>
             <h2 class="h6 fw-bold mb-1 text-dark">No matching fine records found</h2>
             <p class="text-secondary small mb-0">Try adjusting your search criteria or resetting filters.</p>
@@ -320,9 +273,13 @@
       </tbody>
     </table>
   </div>
+  <div class="directory-count" role="status" data-result-count><%= fines.length %> <%= fines.length === 1 ? 'charge' : 'charges' %></div>
+  </section>
 
-  <!-- Assess / Record Fine Modal -->
-  <div class="modal fade" id="recordFineModal" tabindex="-1" aria-labelledby="recordFineModalLabel" aria-hidden="true">
+</div>
+
+  <!-- Keep the fixed-position modal outside the responsive page container. -->
+  <div class="modal fade ledger-dialog" id="recordFineModal" tabindex="-1" aria-labelledby="recordFineModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content rounded-4 border-0 shadow">
         <div class="modal-header border-bottom p-3 p-md-4">
@@ -482,6 +439,8 @@
           if (isVisible) visibleCount++;
         }
 
+        const resultCount = document.querySelector('[data-result-count]');
+        resultCount.textContent = visibleCount + ' ' + (visibleCount === 1 ? 'charge' : 'charges');
         if (emptyRow) {
           emptyRow.classList.toggle('d-none', visibleCount > 0);
         }
@@ -501,4 +460,3 @@
       }
     })();
   </script>
-</div>

@@ -1,6 +1,6 @@
 <% layout('/layout/boilerplate') %>
 
-<div class="members-page container py-4 py-lg-5">
+<div class="members-page workspace-page">
   <% const maxLoansFor = (type) => (type === 'faculty' ? 5 : 3); const
   totalMembers = members.length; let activeMembersCount = 0; let studentsCount =
   0; let facultyCount = 0; let suspendedCount = 0; members.forEach(m => { if
@@ -9,11 +9,11 @@
 
   <!-- Page Heading -->
   <div
-    class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4"
+    class="workspace-heading"
   >
     <div>
-      <h1 class="members-title h3 fw-bold mb-1">Library Members</h1>
-      <p class="text-secondary mb-0">Manage student and faculty records.</p>
+      <h1 class="members-title h3 fw-bold mb-1">Member directory</h1>
+      <p class="text-secondary mb-0">Find a reader, check their loans, or update their membership.</p>
     </div>
     <div class="d-flex align-items-center gap-2">
       <a href="/members/new" class="members-btn-primary">
@@ -21,56 +21,21 @@
           class="bi bi-person-plus-fill members-btn-icon-gold me-1"
           aria-hidden="true"
         ></i>
-        <span>Register Member</span>
+        <span>Register member</span>
       </a>
     </div>
   </div>
 
-  <!-- Summary Cards -->
-  <div class="row g-3 mb-4">
-    <div class="col-6 col-md-3">
-      <div class="members-summary-card p-3 p-md-4 h-100 bg-white">
-        <div class="text-secondary small fw-medium mb-1">Total Registered</div>
-        <div class="fs-2 fw-bold text-dark"><%= totalMembers %></div>
-      </div>
-    </div>
-    <div class="col-6 col-md-3">
-      <div class="members-summary-card p-3 p-md-4 h-100 bg-white">
-        <div class="text-secondary small fw-medium mb-1">Active Accounts</div>
-        <div class="fs-2 fw-bold text-success"><%= activeMembersCount %></div>
-      </div>
-    </div>
-    <div class="col-6 col-md-3">
-      <div class="members-summary-card p-3 p-md-4 h-100 bg-white">
-        <div class="text-secondary small fw-medium mb-1">
-          Students &middot; Faculty
-        </div>
-        <div class="fs-4 fw-bold text-dark mt-1">
-          <span><%= studentsCount %></span>
-          <span class="text-secondary fw-normal fs-6">students &middot;</span>
-          <span><%= facultyCount %></span>
-          <span class="text-secondary fw-normal fs-6">faculty</span>
-        </div>
-      </div>
-    </div>
-    <div class="col-6 col-md-3">
-      <div
-        class="members-summary-card p-3 p-md-4 h-100 bg-white <%= suspendedCount > 0 ? 'members-card-suspended' : '' %>"
-      >
-        <div class="text-secondary small fw-medium mb-1">
-          Suspended Accounts
-        </div>
-        <div
-          class="fs-2 fw-bold <%= suspendedCount > 0 ? 'text-danger' : 'text-secondary' %>"
-        >
-          <%= suspendedCount %>
-        </div>
-      </div>
-    </div>
-  </div>
+  <%- include('../includes/workspace-metrics', { items: [
+    { label: 'Registered members', value: totalMembers, icon: 'people', tone: 'forest' },
+    { label: 'Active accounts', value: activeMembersCount, icon: 'person-check', tone: 'sage' },
+    { label: 'Students / faculty', value: studentsCount + ' / ' + facultyCount, icon: 'mortarboard', tone: 'blue' },
+    { label: 'Suspended', value: suspendedCount, icon: 'person-dash', tone: 'clay' }
+  ] }) %>
 
   <!-- Search & Filter Controls -->
-  <div class="card border-0 shadow-sm rounded-4 p-3 mb-4 bg-white">
+  <section class="directory-surface" aria-label="Member directory records">
+  <div class="workspace-filters">
     <div class="row g-2 align-items-center">
       <div class="col-12 col-md-5">
         <div class="members-search-box">
@@ -82,7 +47,7 @@
             type="search"
             id="memberDirectorySearch"
             class="form-control form-control-sm members-search-input"
-            placeholder="Search by name, email, phone, or ID..."
+            placeholder="Search name, email, phone, or ID"
             aria-label="Search members"
           />
         </div>
@@ -96,7 +61,7 @@
           class="form-select form-select-sm"
           aria-label="Filter by type"
         >
-          <option value="">All Types (Students &amp; Faculty)</option>
+          <option value="">All member types</option>
           <option value="student">Students</option>
           <option value="faculty">Faculty</option>
         </select>
@@ -110,7 +75,7 @@
           class="form-select form-select-sm"
           aria-label="Filter by status"
         >
-          <option value="">All Statuses</option>
+          <option value="">All statuses</option>
           <option value="active">Active Only</option>
           <option value="suspended">Suspended Only</option>
         </select>
@@ -130,30 +95,24 @@
 
   <!-- Responsive Table -->
   <div
-    class="table-responsive members-table-wrapper rounded-3 shadow-sm border mb-3"
+    class="table-responsive directory-table" tabindex="0" role="region" aria-label="Registered members"
   >
     <table
       class="table table-hover table-striped align-middle mb-0 members-table"
       id="membersTable"
     >
+      <caption class="visually-hidden">Registered members</caption>
       <thead>
         <tr>
-          <th scope="col" class="ps-3 text-center" style="width: 55px">
-            S.No.
-          </th>
-          <th scope="col">Member Name</th>
-          <th scope="col">Email</th>
-          <th scope="col" class="text-center">Phone</th>
-          <!--<th scope="col" class="text-center">Type</th>-->
-          <th scope="col" class="text-center">Active Loans</th>
-          <th scope="col" class="text-center">Status</th>
-          <th scope="col" class="pe-3 text-center" style="width: 165px">
-            Actions
-          </th>
+          <th scope="col">Member</th>
+          <th scope="col">Contact details</th>
+          <th scope="col">Loans</th>
+          <th scope="col">Status</th>
+          <th scope="col" class="text-end">Actions</th>
         </tr>
       </thead>
       <tbody>
-        <% if (members.length > 0) { %> <% members.forEach((member, index) => {
+        <% if (members.length > 0) { %> <% members.forEach((member) => {
         %>
         <%
               const max = maxLoansFor(member.member_type);
@@ -169,32 +128,20 @@
           data-type="<%= member.member_type %>"
           data-status="<%= member.status %>"
         >
-          <td class="ps-3 text-center text-secondary small">
-            <%= index + 1 %>
-          </td>
-          <td class="fw-semibold">
-            <a
-              href="/members/<%= member.member_id %>"
-              class="members-name-link"
-              title="View <%= member.name %> profile"
-            >
-              <%= member.name %>
+          <td>
+            <a href="/members/<%= member.member_id %>" class="record-identity members-name-link">
+              <span class="record-avatar tone-<%= member.member_id % 4 %>" aria-hidden="true"><%= (member.name || '').trim().split(/\s+/).slice(0, 2).map(part => part.charAt(0)).join('').toUpperCase() %></span>
+              <span>
+                <strong><%= member.name %></strong>
+                <span class="record-note text-capitalize"><%= member.member_type %> · #<%= member.member_id %></span>
+              </span>
             </a>
           </td>
-          <td class="small text-dark text-break"><%= member.email || '—' %></td>
-          <td
-            class="text-center font-monospace small text-nowrap text-secondary"
-          >
-            <%= member.phone || '—' %>
+          <td data-label="Contact" class="record-contact">
+            <span><%= member.email || '—' %></span>
+            <span class="record-note"><%= member.phone || '—' %></span>
           </td>
-          <!--<td class="text-center">
-            <span
-              class="badge rounded-pill text-bg-light border text-dark fw-normal text-capitalize"
-            >
-              <%= member.member_type %>
-            </span>
-          </td>-->
-          <td class="text-center text-nowrap">
+          <td data-label="Loans" class="text-nowrap">
             <span
               class="font-monospace fw-semibold <%= active >= max ? 'text-warning-emphasis' : 'text-dark' %>"
             >
@@ -202,7 +149,7 @@
             </span>
             <span class="text-secondary small">/ <%= max %></span>
           </td>
-          <td class="text-center text-nowrap">
+          <td data-label="Status" class="text-nowrap">
             <% if (isActive) { %>
             <span class="circ-status-badge circ-status-active">Active</span>
             <% } else { %>
@@ -265,7 +212,7 @@
         <% }) %>
         <% } else { %>
         <tr>
-          <td colspan="8" class="text-center py-5">
+          <td colspan="5" class="text-center py-5">
             <i
               class="bi bi-people fs-2 text-secondary mb-2 d-block"
               aria-hidden="true"
@@ -282,7 +229,7 @@
         </tr>
         <% } %>
         <tr id="membersSearchEmpty" class="d-none">
-          <td colspan="8" class="text-center py-5">
+          <td colspan="5" class="text-center py-5">
             <i
               class="bi bi-search fs-3 text-secondary mb-2 d-block"
               aria-hidden="true"
@@ -296,6 +243,8 @@
       </tbody>
     </table>
   </div>
+  <div class="directory-count" role="status" data-result-count><%= members.length %> <%= members.length === 1 ? 'member' : 'members' %></div>
+  </section>
 
   <script>
     (function () {
@@ -347,6 +296,8 @@
           if (isVisible) visibleCount++;
         }
 
+        const resultCount = document.querySelector('[data-result-count]');
+        resultCount.textContent = visibleCount + ' ' + (visibleCount === 1 ? 'member' : 'members');
         if (emptyRow) {
           emptyRow.classList.toggle('d-none', visibleCount > 0);
         }
