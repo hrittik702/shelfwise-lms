@@ -8,12 +8,12 @@
   (m.member_type === 'faculty') facultyCount++; else studentsCount++; }); %>
 
   <!-- Page Heading -->
-  <div
-    class="workspace-heading"
-  >
+  <div class="workspace-heading">
     <div>
       <h1 class="members-title h3 fw-bold mb-1">Member directory</h1>
-      <p class="text-secondary mb-0">Find a reader, check their loans, or update their membership.</p>
+      <p class="text-secondary mb-0">
+        Find a reader, check their loans, or update their membership.
+      </p>
     </div>
     <div class="d-flex align-items-center gap-2">
       <a href="/members/new" class="members-btn-primary">
@@ -35,215 +35,236 @@
 
   <!-- Search & Filter Controls -->
   <section class="directory-surface" aria-label="Member directory records">
-  <div class="workspace-filters">
-    <div class="row g-2 align-items-center">
-      <div class="col-12 col-md-5">
-        <div class="members-search-box">
-          <i class="bi bi-search members-search-icon" aria-hidden="true"></i>
-          <label for="memberDirectorySearch" class="visually-hidden"
-            >Search members</label
+    <div class="workspace-filters">
+      <div class="row g-2 align-items-center">
+        <div class="col-12 col-md-5">
+          <div class="members-search-box">
+            <i class="bi bi-search members-search-icon" aria-hidden="true"></i>
+            <label for="memberDirectorySearch" class="visually-hidden"
+              >Search members</label
+            >
+            <input
+              type="search"
+              id="memberDirectorySearch"
+              class="form-control form-control-sm members-search-input"
+              placeholder="Search name, email, phone, or ID"
+              aria-label="Search members"
+            />
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <label for="memberTypeFilter" class="visually-hidden"
+            >Filter by type</label
           >
-          <input
-            type="search"
-            id="memberDirectorySearch"
-            class="form-control form-control-sm members-search-input"
-            placeholder="Search name, email, phone, or ID"
-            aria-label="Search members"
-          />
+          <select
+            id="memberTypeFilter"
+            class="form-select form-select-sm"
+            aria-label="Filter by type"
+          >
+            <option value="">All member types</option>
+            <option value="student">Students</option>
+            <option value="faculty">Faculty</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="memberStatusFilter" class="visually-hidden"
+            >Filter by status</label
+          >
+          <select
+            id="memberStatusFilter"
+            class="form-select form-select-sm"
+            aria-label="Filter by status"
+          >
+            <option value="">All statuses</option>
+            <option value="active">Active Only</option>
+            <option value="suspended">Suspended Only</option>
+          </select>
+        </div>
+        <div class="col-12 col-md-2 text-md-end">
+          <button
+            type="button"
+            id="resetMemberFiltersBtn"
+            class="btn btn-outline-secondary btn-sm w-100"
+          >
+            <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>
+            Reset
+          </button>
         </div>
       </div>
-      <div class="col-6 col-md-3">
-        <label for="memberTypeFilter" class="visually-hidden"
-          >Filter by type</label
-        >
-        <select
-          id="memberTypeFilter"
-          class="form-select form-select-sm"
-          aria-label="Filter by type"
-        >
-          <option value="">All member types</option>
-          <option value="student">Students</option>
-          <option value="faculty">Faculty</option>
-        </select>
-      </div>
-      <div class="col-6 col-md-2">
-        <label for="memberStatusFilter" class="visually-hidden"
-          >Filter by status</label
-        >
-        <select
-          id="memberStatusFilter"
-          class="form-select form-select-sm"
-          aria-label="Filter by status"
-        >
-          <option value="">All statuses</option>
-          <option value="active">Active Only</option>
-          <option value="suspended">Suspended Only</option>
-        </select>
-      </div>
-      <div class="col-12 col-md-2 text-md-end">
-        <button
-          type="button"
-          id="resetMemberFiltersBtn"
-          class="btn btn-outline-secondary btn-sm w-100"
-        >
-          <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>
-          Reset
-        </button>
-      </div>
     </div>
-  </div>
 
-  <!-- Responsive Table -->
-  <div
-    class="table-responsive directory-table" tabindex="0" role="region" aria-label="Registered members"
-  >
-    <table
-      class="table table-hover table-striped align-middle mb-0 members-table"
-      id="membersTable"
+    <!-- Responsive Table -->
+    <div
+      class="table-responsive directory-table"
+      tabindex="0"
+      role="region"
+      aria-label="Registered members"
     >
-      <caption class="visually-hidden">Registered members</caption>
-      <thead>
-        <tr>
-          <th scope="col">Member</th>
-          <th scope="col">Contact details</th>
-          <th scope="col">Loans</th>
-          <th scope="col">Status</th>
-          <th scope="col" class="text-end">Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        <% if (members.length > 0) { %> <% members.forEach((member) => {
-        %>
-        <%
+      <table
+        class="table table-hover table-striped align-middle mb-0 members-table"
+        id="membersTable"
+      >
+        <caption class="visually-hidden">
+          Registered members
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Member</th>
+            <th scope="col">Contact details</th>
+            <th scope="col">Loans</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="text-center">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% if (members.length > 0) { %> <% members.forEach((member) => { %>
+          <%
               const max = maxLoansFor(member.member_type);
               const active = Number(member.active_loans) || 0;
               const isActive = member.status === 'active';
             %>
-        <tr
-          class="member-row"
-          data-name="<%= (member.name || '').toLowerCase() %>"
-          data-email="<%= (member.email || '').toLowerCase() %>"
-          data-phone="<%= (member.phone || '').toLowerCase() %>"
-          data-id="<%= member.member_id %>"
-          data-type="<%= member.member_type %>"
-          data-status="<%= member.status %>"
-        >
-          <td>
-            <a href="/members/<%= member.member_id %>" class="record-identity members-name-link">
-              <span class="record-avatar tone-<%= member.member_id % 4 %>" aria-hidden="true"><%= (member.name || '').trim().split(/\s+/).slice(0, 2).map(part => part.charAt(0)).join('').toUpperCase() %></span>
-              <span>
-                <strong><%= member.name %></strong>
-                <span class="record-note text-capitalize"><%= member.member_type %> · #<%= member.member_id %></span>
-              </span>
-            </a>
-          </td>
-          <td data-label="Contact" class="record-contact">
-            <span><%= member.email || '—' %></span>
-            <span class="record-note"><%= member.phone || '—' %></span>
-          </td>
-          <td data-label="Loans" class="text-nowrap">
-            <span
-              class="font-monospace fw-semibold <%= active >= max ? 'text-warning-emphasis' : 'text-dark' %>"
-            >
-              <%= active %>
-            </span>
-            <span class="text-secondary small">/ <%= max %></span>
-          </td>
-          <td data-label="Status" class="text-nowrap">
-            <% if (isActive) { %>
-            <span class="circ-status-badge circ-status-active">Active</span>
-            <% } else { %>
-            <span class="circ-status-badge circ-status-overdue">Suspended</span>
-            <% } %>
-          </td>
-          <td class="pe-3 text-end text-nowrap">
-            <div
-              class="d-inline-flex align-items-center justify-content-end gap-1"
-            >
+          <tr
+            class="member-row"
+            data-name="<%= (member.name || '').toLowerCase() %>"
+            data-email="<%= (member.email || '').toLowerCase() %>"
+            data-phone="<%= (member.phone || '').toLowerCase() %>"
+            data-id="<%= member.member_id %>"
+            data-type="<%= member.member_type %>"
+            data-status="<%= member.status %>"
+          >
+            <td>
               <a
                 href="/members/<%= member.member_id %>"
-                class="members-action-btn members-action-view"
-                title="View <%= member.name %> profile"
+                class="record-identity members-name-link"
               >
-                <i class="bi bi-eye" aria-hidden="true"></i>
-                <span>View</span>
-              </a>
-              <a
-                href="/members/<%= member.member_id %>/update"
-                class="members-action-btn members-action-edit"
-                title="Edit <%= member.name %>"
-              >
-                <i class="bi bi-pencil" aria-hidden="true"></i>
-                <span>Edit</span>
-              </a>
-              <% if (active === 0) { %>
-              <form
-                action="/members/<%= member.member_id %>/delete"
-                method="POST"
-                class="d-inline m-0 p-0"
-                data-confirm="Are you sure you want to delete <%= member.name %>? This will permanently remove their member record."
-                data-btn="Delete Member"
-                data-title="Delete Member"
-                data-variant="danger"
-              >
-                <button
-                  type="submit"
-                  class="members-action-btn members-action-delete"
-                  title="Delete <%= member.name %>"
+                <span
+                  class="record-avatar tone-<%= member.member_id % 4 %>"
+                  aria-hidden="true"
+                  ><%= (member.name || '').trim().split(/\s+/).slice(0,
+                  2).map(part => part.charAt(0)).join('').toUpperCase() %></span
                 >
-                  <i class="bi bi-trash3" aria-hidden="true"></i>
-                  <span class="visually-hidden">Delete</span>
-                </button>
-              </form>
-              <% } else { %>
-              <button
-                type="button"
-                class="members-action-btn members-action-disabled"
-                disabled
-                title="Cannot delete: member has <%= active %> <%= active === 1 ? 'active loan' : 'active loans' %>"
+                <span>
+                  <strong><%= member.name %></strong>
+                  <span class="record-note text-capitalize"
+                    ><%= member.member_type %> · #<%= member.member_id %></span
+                  >
+                </span>
+              </a>
+            </td>
+            <td data-label="Contact" class="record-contact">
+              <span><%= member.email || '—' %></span>
+              <span class="record-note"><%= member.phone || '—' %></span>
+            </td>
+            <td data-label="Loans" class="text-nowrap">
+              <span
+                class="font-monospace fw-semibold <%= active >= max ? 'text-warning-emphasis' : 'text-dark' %>"
               >
-                <i class="bi bi-lock" aria-hidden="true"></i>
-                <span class="visually-hidden">Delete restricted</span>
-              </button>
+                <%= active %>
+              </span>
+              <span class="text-secondary small">/ <%= max %></span>
+            </td>
+            <td data-label="Status" class="text-nowrap">
+              <% if (isActive) { %>
+              <span class="circ-status-badge circ-status-active">Active</span>
+              <% } else { %>
+              <span class="circ-status-badge circ-status-overdue"
+                >Suspended</span
+              >
               <% } %>
-            </div>
-          </td>
-        </tr>
-        <% }) %>
-        <% } else { %>
-        <tr>
-          <td colspan="5" class="text-center py-5">
-            <i
-              class="bi bi-people fs-2 text-secondary mb-2 d-block"
-              aria-hidden="true"
-            ></i>
-            <h2 class="h5 fw-bold mb-1 text-dark">No members found</h2>
-            <p class="text-secondary small mb-3">
-              No members have been registered yet.
-            </p>
-            <a href="/members/new" class="btn btn-success btn-sm px-3">
-              <i class="bi bi-person-plus me-1" aria-hidden="true"></i> Register
-              First Member
-            </a>
-          </td>
-        </tr>
-        <% } %>
-        <tr id="membersSearchEmpty" class="d-none">
-          <td colspan="5" class="text-center py-5">
-            <i
-              class="bi bi-search fs-3 text-secondary mb-2 d-block"
-              aria-hidden="true"
-            ></i>
-            <h2 class="h6 fw-bold mb-1 text-dark">No matching members found</h2>
-            <p class="text-secondary small mb-0">
-              Try adjusting your search criteria or resetting filters.
-            </p>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-  <div class="directory-count" role="status" data-result-count><%= members.length %> <%= members.length === 1 ? 'member' : 'members' %></div>
+            </td>
+            <td class="pe-3 text-end text-nowrap">
+              <div
+                class="d-inline-flex align-items-center justify-content-end gap-1"
+              >
+                <a
+                  href="/members/<%= member.member_id %>"
+                  class="members-action-btn members-action-view"
+                  title="View <%= member.name %> profile"
+                >
+                  <i class="bi bi-eye" aria-hidden="true"></i>
+                  <span>View</span>
+                </a>
+                <a
+                  href="/members/<%= member.member_id %>/update"
+                  class="members-action-btn members-action-edit"
+                  title="Edit <%= member.name %>"
+                >
+                  <i class="bi bi-pencil" aria-hidden="true"></i>
+                  <span>Edit</span>
+                </a>
+                <% if (active === 0) { %>
+                <form
+                  action="/members/<%= member.member_id %>/delete"
+                  method="POST"
+                  class="d-inline m-0 p-0"
+                  data-confirm="Are you sure you want to delete <%= member.name %>? This will permanently remove their member record."
+                  data-btn="Delete Member"
+                  data-title="Delete Member"
+                  data-variant="danger"
+                >
+                  <button
+                    type="submit"
+                    class="members-action-btn members-action-delete"
+                    title="Delete <%= member.name %>"
+                  >
+                    <i class="bi bi-trash3" aria-hidden="true"></i>
+                    <span class="visually-hidden">Delete</span>
+                  </button>
+                </form>
+                <% } else { %>
+                <button
+                  type="button"
+                  class="members-action-btn members-action-disabled"
+                  disabled
+                  title="Cannot delete: member has <%= active %> <%= active === 1 ? 'active loan' : 'active loans' %>"
+                >
+                  <i class="bi bi-lock" aria-hidden="true"></i>
+                  <span class="visually-hidden">Delete restricted</span>
+                </button>
+                <% } %>
+              </div>
+            </td>
+          </tr>
+          <% }) %>
+          <% } else { %>
+          <tr>
+            <td colspan="5" class="text-center py-5">
+              <i
+                class="bi bi-people fs-2 text-secondary mb-2 d-block"
+                aria-hidden="true"
+              ></i>
+              <h2 class="h5 fw-bold mb-1 text-dark">No members found</h2>
+              <p class="text-secondary small mb-3">
+                No members have been registered yet.
+              </p>
+              <a href="/members/new" class="btn btn-success btn-sm px-3">
+                <i class="bi bi-person-plus me-1" aria-hidden="true"></i>
+                Register First Member
+              </a>
+            </td>
+          </tr>
+          <% } %>
+          <tr id="membersSearchEmpty" class="d-none">
+            <td colspan="5" class="text-center py-5">
+              <i
+                class="bi bi-search fs-3 text-secondary mb-2 d-block"
+                aria-hidden="true"
+              ></i>
+              <h2 class="h6 fw-bold mb-1 text-dark">
+                No matching members found
+              </h2>
+              <p class="text-secondary small mb-0">
+                Try adjusting your search criteria or resetting filters.
+              </p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="directory-count" role="status" data-result-count>
+      <%= members.length %>
+      <%= members.length === 1 ? 'member' : 'members' %>
+    </div>
   </section>
 
   <script>
@@ -297,7 +318,8 @@
         }
 
         const resultCount = document.querySelector('[data-result-count]');
-        resultCount.textContent = visibleCount + ' ' + (visibleCount === 1 ? 'member' : 'members');
+        resultCount.textContent =
+          visibleCount + ' ' + (visibleCount === 1 ? 'member' : 'members');
         if (emptyRow) {
           emptyRow.classList.toggle('d-none', visibleCount > 0);
         }
