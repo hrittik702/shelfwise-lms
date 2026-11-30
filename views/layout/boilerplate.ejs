@@ -39,11 +39,6 @@
     detailLabel = recordName || 'Record Details';
   }
 
-  const staffName = signedIn ? (currUser.name || 'Staff').trim() : '';
-  const staffInitials = staffName
-    ? staffName.split(/\s+/).slice(0, 2).map((w) => Array.from(w)[0]).join('')
-    : '';
-
   const dateLabel = new Intl.DateTimeFormat('en-GB', {
     weekday: 'short',
     day: 'numeric',
@@ -106,26 +101,6 @@
             <div class="sw-date">
               <i class="bi bi-calendar3" aria-hidden="true"></i>
               <span><%= dateLabel %></span>
-            </div>
-            <div class="sw-topbar-account">
-              <span class="sw-topbar-staff-chip" title="Signed in as <%= staffName %>">
-                <span class="sw-avatar-sm" aria-hidden="true"><%= staffInitials %></span>
-                <span class="sw-topbar-staff-name"><%= staffName %></span>
-              </span>
-              <form
-                action="/staff/logout"
-                method="get"
-                class="m-0"
-                data-confirm="Sign out of your ShelfWise staff session?"
-                data-btn="Sign out"
-                data-title="Sign out"
-                data-variant="danger"
-              >
-                <button type="submit" class="sw-topbar-signout" aria-label="Sign out">
-                  <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
-                  <span>Sign out</span>
-                </button>
-              </form>
             </div>
           </div>
         <% } else { %>
