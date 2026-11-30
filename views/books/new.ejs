@@ -1,9 +1,10 @@
 <% layout('/layout/boilerplate') %>
 
 <div class="book-form-page workspace-page">
+  <% const safeBackUrl = typeof backUrl === 'string' && backUrl ? backUrl : '/books'; %>
   <!-- Back navigation -->
   <div class="workspace-back">
-    <a href="/books" class="books-back-link">
+    <a href="<%= safeBackUrl %>" class="books-back-link">
       <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>
       <span>Back to Book Catalog</span>
     </a>
@@ -190,9 +191,9 @@
 
         <!-- Form Actions -->
         <div class="d-flex flex-wrap justify-content-end align-items-center gap-2 pt-3 border-top">
-          <a href="/books" class="books-btn-secondary px-4">Cancel</a>
-          <button type="submit" class="books-btn-primary">
-            <i class="bi bi-plus-lg books-btn-icon-gold me-1" aria-hidden="true"></i>
+          <a href="<%= safeBackUrl %>" class="books-btn-secondary px-4">Cancel</a>
+          <button type="submit" class="books-btn-primary" data-glass-host="tinted">
+            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
             <span>Save Book</span>
           </button>
         </div>

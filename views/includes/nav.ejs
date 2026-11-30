@@ -1,46 +1,88 @@
 <%
   const groups = [
-    { name: 'Workspace', links: [
-      { label: 'Overview', icon: 'grid-1x2', path: '/' },
-      { label: 'Book catalog', icon: 'book', path: '/books' },
-      { label: 'Members', icon: 'people', path: '/members' },
-      { label: 'Circulation', icon: 'arrow-left-right', path: '/circulation' },
-      { label: 'Fines', icon: 'receipt', path: '/fine' }
-    ] },
-    { name: 'Library desk', links: [
-      { label: 'Issue a book', icon: 'journal-plus', path: '/circulation/issue' },
-      { label: 'Register staff', icon: 'person-plus', path: '/staff/signup' }
-    ] }
+    {
+      name: 'Library Sections',
+      links: [
+        { label: 'Overview', icon: 'grid-1x2', path: '/' },
+        { label: 'Book Catalog', icon: 'journal-bookmark', path: '/books' },
+        { label: 'Members', icon: 'people', path: '/members' },
+        { label: 'Circulation', icon: 'arrow-left-right', path: '/circulation' },
+        { label: 'Fines', icon: 'receipt', path: '/fine' },
+      ],
+    },
+    {
+      name: 'Administration',
+      links: [
+        { label: 'Register Staff', icon: 'person-plus', path: '/staff/signup' },
+      ],
+    },
   ];
   const staffName = (currUser.name || 'Staff').trim();
-  const initials = staffName.split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join('');
-  const selected = pagePath === '/fines' ? '/fine' : groups.flatMap(group => group.links)
-    .filter(link => pagePath === link.path || pagePath.startsWith(link.path + '/'))
-    .sort((a,b) => b.path.length - a.path.length)[0]?.path;
+  const initials = staffName
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => Array.from(word)[0])
+    .join('');
+  const normalizedPath = pagePath.startsWith('/fines')
+    ? pagePath.replace(/^\/fines/, '/fine')
+    : pagePath;
+  const selected = groups
+    .flatMap((group) => group.links)
+    .filter(
+      (link) =>
+        normalizedPath === link.path ||
+        (link.path !== '/' && normalizedPath.startsWith(link.path + '/')),
+    )
+    .sort((a, b) => b.path.length - a.path.length)[0]?.path;
+  const isIssuePage = normalizedPath === '/circulation/issue';
 %>
 <button class="sw-scrim" type="button" tabindex="-1" aria-label="Close navigation" hidden></button>
 <aside class="sw-sidebar" id="workspace-sidebar" aria-label="Library workspace">
   <div class="sw-sidebar-head">
     <%- include('brand') %>
-    <button type="button" class="sw-menu-close" aria-label="Close navigation"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+    <button type="button" class="sw-menu-close" aria-label="Close navigation">
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    </button>
   </div>
+
+  <div class="sw-sidebar-cta-wrap">
+    <a href="/circulation/issue" class="sw-sidebar-cta" data-glass-host="tinted" <%- isIssuePage ? 'aria-current="page"' : '' %>>
+      <i class="bi bi-journal-plus" aria-hidden="true"></i>
+      <span>Issue a Book</span>
+    </a>
+  </div>
+
   <nav class="sw-navigation" aria-label="Primary">
     <% for (const group of groups) { %>
       <div class="sw-nav-group">
         <p><%= group.name %></p>
         <% for (const link of group.links) { %>
           <a href="<%= link.path %>" <%- selected === link.path ? 'aria-current="page"' : '' %>>
-            <i class="bi bi-<%= link.icon %>" aria-hidden="true"></i><span><%= link.label %></span>
+            <i class="bi bi-<%= link.icon %>" aria-hidden="true"></i>
+            <span><%= link.label %></span>
           </a>
         <% } %>
       </div>
     <% } %>
   </nav>
+
   <div class="sw-staff">
     <span class="sw-avatar" aria-hidden="true"><%= initials %></span>
-    <span class="sw-staff-info"><strong><%= staffName %></strong><small>Library staff</small></span>
-    <form action="/staff/logout" method="get" data-confirm="Sign out of your ShelfWise staff session?" data-btn="Sign out" data-title="Sign out" data-variant="danger">
-      <button class="sw-signout" type="submit" aria-label="Sign out" title="Sign out"><i class="bi bi-box-arrow-right" aria-hidden="true"></i></button>
+    <span class="sw-staff-info">
+      <strong><%= staffName %></strong>
+      <small>Library Staff</small>
+    </span>
+    <form
+      action="/staff/logout"
+      method="get"
+      data-confirm="Sign out of your ShelfWise staff session?"
+      data-btn="Sign out"
+      data-title="Sign out"
+      data-variant="danger"
+    >
+      <button class="sw-signout" type="submit" aria-label="Sign out of staff account" title="Sign out">
+        <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+      </button>
     </form>
   </div>
 </aside>

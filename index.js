@@ -73,9 +73,16 @@ app.use(
   }),
 );
 
-// Flash messages
+// Flash messages & guaranteed MySQL session flush before redirect
 app.use(flash());
 app.use((req, res, next) => {
+  const origRedirect = res.redirect.bind(res);
+  res.redirect = function (...args) {
+    if (req.session && typeof req.session.save === 'function') {
+      return req.session.save(() => origRedirect(...args));
+    }
+    return origRedirect(...args);
+  };
   res.locals.requestPath = req.path;
   res.locals.success = req.flash('success');
   res.locals.error = req.flash('error');

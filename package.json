@@ -11,7 +11,8 @@
   "main": "index.js",
   "scripts": {
     "dev": "nodemon index.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "build:glass": "esbuild client/shelfwise-glass.jsx --bundle --jsx=automatic --minify --outfile=public/js/liquid-glass.js"
   },
   "dependencies": {
     "@fontsource/dm-sans": "5.2.6",
@@ -32,9 +33,12 @@
     "passport": "^0.7.0",
     "passport-local": "^1.0.0",
     "path": "^0.12.7",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "router": "^2.2.0"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "nodemon": "^1.19.4",
     "prettier-plugin-ejs": "^1.0.3"
   },

@@ -8,7 +8,7 @@
     let outOfStockCount = 0;
     const categoriesSet = new Set();
 
-    books.forEach(b => {
+    books.forEach((b) => {
       const tot = Number(b.total_copies) || 0;
       const avail = Number(b.available_copies) || 0;
       totalPhysicalCopies += tot;
@@ -17,232 +17,380 @@
       if (b.category_name) categoriesSet.add(b.category_name);
     });
     const uniqueCategories = Array.from(categoriesSet).sort();
+    const activeView = typeof initialView === 'string' && initialView === 'shelf' ? 'shelf' : 'list';
+    const initQ = typeof initialQuery === 'string' ? initialQuery : '';
+    const initCat = typeof initialCategory === 'string' ? initialCategory.toLowerCase() : '';
+    const initStock = typeof initialAvailability === 'string' ? initialAvailability : '';
   %>
 
-  <!-- Page Heading -->
+  <!-- Page Heading (Single Prominent Primary Action) -->
   <div class="workspace-heading">
     <div>
-      <h1 class="books-title h3 fw-bold mb-1">Book catalog</h1>
-      <p class="text-secondary mb-0">Find titles, check availability, and manage your collection.</p>
+      <h1 class="books-title mb-1">Book catalog</h1>
+      <p class="text-secondary mb-0">
+        Search holdings, inspect shelf availability, and curate the library collection.
+      </p>
     </div>
     <div class="d-flex align-items-center gap-2">
-      <a href="/books/new" class="books-btn-primary">
-        <i class="bi bi-plus-lg books-btn-icon-gold me-1" aria-hidden="true"></i>
+      <a href="/books/new" class="books-btn-primary" data-glass-host="tinted" data-preserve-catalog>
+        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
         <span>Add a book</span>
       </a>
     </div>
   </div>
 
   <%- include('../includes/workspace-metrics', { items: [
-    { label: 'Catalog titles', value: totalTitles, icon: 'book', tone: 'forest' },
+    { label: 'Catalog titles', value: totalTitles, icon: 'journal-bookmark', tone: 'forest' },
     { label: 'Total copies', value: totalPhysicalCopies, icon: 'collection', tone: 'blue' },
     { label: 'Available copies', value: availableCopies, icon: 'check2-circle', tone: 'sage' },
     { label: 'Out of stock', value: outOfStockCount, icon: 'journal-minus', tone: 'clay' }
   ] }) %>
 
-  <!-- Search & Filter Controls -->
   <section class="directory-surface" aria-label="Book catalog records">
-  <div class="workspace-filters">
-    <div class="row g-2 align-items-center">
-      <div class="col-12 col-md-5">
-        <div class="books-search-box">
-          <i class="bi bi-search books-search-icon" aria-hidden="true"></i>
-          <label for="bookCatalogSearch" class="visually-hidden">Search books</label>
-          <input
-            type="search"
-            id="bookCatalogSearch"
-            class="form-control form-control-sm books-search-input"
-            placeholder="Search title, author, or ISBN"
-            aria-label="Search books"
-          >
+    <% if (books.length > 0) { %>
+      <!-- Toolbar: Search, Filters, Reset & List / Shelf Switch -->
+      <div class="workspace-filters catalog-toolbar">
+        <div class="catalog-toolbar-top">
+          <div class="books-search-box catalog-search-grow">
+            <i class="bi bi-search books-search-icon" aria-hidden="true"></i>
+            <label for="bookCatalogSearch" class="visually-hidden">Search books by title, author, or ISBN</label>
+            <input
+              type="search"
+              id="bookCatalogSearch"
+              class="form-control form-control-sm books-search-input"
+              placeholder="Search title, author, or ISBN..."
+              value="<%= initQ %>"
+              autocomplete="off"
+            />
+          </div>
+
+          <div class="catalog-filter-controls">
+            <div>
+              <label for="categoryFilter" class="visually-hidden">Filter by category</label>
+              <select id="categoryFilter" class="form-select form-select-sm" aria-label="Filter by category">
+                <option value="">All categories</option>
+                <% uniqueCategories.forEach((cat) => {
+                  const catVal = cat.toLowerCase();
+                %>
+                  <option value="<%= catVal %>" <%= initCat === catVal ? 'selected' : '' %>><%= cat %></option>
+                <% }) %>
+              </select>
+            </div>
+
+            <div>
+              <label for="availabilityFilter" class="visually-hidden">Filter by availability</label>
+              <select id="availabilityFilter" class="form-select form-select-sm" aria-label="Filter by availability">
+                <option value="">All availability</option>
+                <option value="in-stock" <%= initStock === 'in-stock' ? 'selected' : '' %>>In stock</option>
+                <option value="low-stock" <%= initStock === 'low-stock' ? 'selected' : '' %>>Low stock</option>
+                <option value="out-of-stock" <%= initStock === 'out-of-stock' ? 'selected' : '' %>>Out of stock</option>
+              </select>
+            </div>
+
+            <button type="button" id="resetFiltersBtn" class="btn btn-outline-secondary btn-sm catalog-reset-btn">
+              <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>
+              <span>Reset</span>
+            </button>
+          </div>
+
+          <!-- List / Shelf Switch -->
+          <div class="catalog-view-switch" role="group" aria-label="Catalog display view">
+            <button
+              type="button"
+              id="viewListBtn"
+              class="catalog-view-btn"
+              data-view-mode="list"
+              aria-pressed="<%= activeView === 'list' ? 'true' : 'false' %>"
+            >
+              <i class="bi bi-list-ul" aria-hidden="true"></i>
+              <span>List</span>
+            </button>
+            <button
+              type="button"
+              id="viewShelfBtn"
+              class="catalog-view-btn"
+              data-view-mode="shelf"
+              aria-pressed="<%= activeView === 'shelf' ? 'true' : 'false' %>"
+            >
+              <i class="bi bi-grid-3x3-gap" aria-hidden="true"></i>
+              <span>Shelf</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="catalog-status-bar">
+          <span class="catalog-result-summary" role="status" aria-live="polite" data-result-count>
+            <%= books.length %> <%= books.length === 1 ? 'title' : 'titles' %> in catalog
+          </span>
         </div>
       </div>
-      <div class="col-6 col-md-3">
-        <label for="categoryFilter" class="visually-hidden">Filter by category</label>
-        <select id="categoryFilter" class="form-select form-select-sm" aria-label="Filter by category">
-          <option value="">All categories</option>
-          <% uniqueCategories.forEach(cat => { %>
-            <option value="<%= cat.toLowerCase() %>"><%= cat %></option>
-          <% }) %>
-        </select>
-      </div>
-      <div class="col-6 col-md-2">
-        <label for="availabilityFilter" class="visually-hidden">Filter by availability</label>
-        <select id="availabilityFilter" class="form-select form-select-sm" aria-label="Filter by availability">
-          <option value="">All availability</option>
-          <option value="in-stock">In Stock</option>
-          <option value="out-of-stock">Out of Stock</option>
-        </select>
-      </div>
-      <div class="col-12 col-md-2 text-md-end">
-        <button type="button" id="resetFiltersBtn" class="btn btn-outline-secondary btn-sm w-100">
-          <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i> Reset
-        </button>
-      </div>
-    </div>
-  </div>
 
-  <!-- Responsive Table -->
-  <div class="table-responsive directory-table" tabindex="0" role="region" aria-label="Catalog titles">
-    <table class="table table-hover table-striped align-middle mb-0 books-table" id="booksTable">
-      <caption class="visually-hidden">Catalog titles</caption>
-      <thead>
-        <tr>
-          <th scope="col">Title &amp; author</th>
-          <th scope="col">Category</th>
-          <th scope="col">Copies</th>
-          <th scope="col">Availability</th>
-          <th scope="col" class="text-center">Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        <% if (books.length > 0) { %>
-          <% books.forEach((book) => { %>
-            <%
+      <!-- 1. LIST VIEW -->
+      <div
+        id="catalogListView"
+        class="table-responsive directory-table <%= activeView === 'shelf' ? 'd-none' : '' %>"
+        tabindex="0"
+        role="region"
+        aria-label="Catalog list view"
+      >
+        <table class="table table-hover align-middle mb-0 books-table" id="booksTable">
+          <caption class="visually-hidden">Catalog titles</caption>
+          <thead>
+            <tr>
+              <th scope="col">Title &amp; author</th>
+              <th scope="col">Category</th>
+              <th scope="col">Copies</th>
+              <th scope="col">Availability</th>
+              <th scope="col" class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% books.forEach((book) => {
               const available = Number(book.available_copies) || 0;
               const total = Number(book.total_copies) || 0;
+              const issued = Math.max(0, total - available);
               const isOut = available <= 0;
-              const isLow = available === 1 || (total > 0 && (available / total) <= 0.25);
+              const isLow = !isOut && (available === 1 || (total > 0 && available / total <= 0.25));
               const catName = (book.category_name || 'General').toLowerCase();
               const stockState = isOut ? 'out-of-stock' : 'in-stock';
+              const toneIndex = Math.abs(Number(book.book_id) || 0) % 6;
             %>
-            <tr
-              class="book-row"
-              data-title="<%= (book.title || '').toLowerCase() %>"
-              data-author="<%= (book.author || '').toLowerCase() %>"
-              data-isbn="<%= (book.isbn || '').toLowerCase() %>"
-              data-category="<%= catName %>"
-              data-stock="<%= stockState %>"
-            >
-              <td>
-                <a href="/books/<%= book.book_id %>" class="record-identity books-title-link">
-                  <span class="bookplate tone-<%= book.book_id % 4 %>" aria-hidden="true"><%= (book.title || '').trim().charAt(0) %></span>
-                  <span>
-                    <strong><%= book.title %></strong>
-                    <span class="record-note"><%= book.author %></span>
-                    <span class="record-id">ISBN <%= book.isbn %></span>
+              <tr
+                class="book-row catalog-item"
+                data-title="<%= (book.title || '').toLowerCase() %>"
+                data-author="<%= (book.author || '').toLowerCase() %>"
+                data-isbn="<%= (book.isbn || '').toLowerCase() %>"
+                data-category="<%= catName %>"
+                data-stock="<%= stockState %>"
+                data-low="<%= isLow ? 'true' : 'false' %>"
+              >
+                <td>
+                  <a
+                    href="/books/<%= book.book_id %>"
+                    class="record-identity books-title-link"
+                    data-preserve-catalog
+                  >
+                    <span class="bookplate cover-tone-<%= toneIndex %>" aria-hidden="true">
+                      <%= (book.title || 'B').trim().charAt(0).toUpperCase() %>
+                    </span>
+                    <span>
+                      <strong><%= book.title %></strong>
+                      <span class="record-note"><%= book.author %></span>
+                      <span class="record-id">ISBN <%= book.isbn %><%= book.pub_year ? ' · ' + book.pub_year : '' %></span>
+                    </span>
+                  </a>
+                </td>
+                <td data-label="Category">
+                  <span class="badge rounded-pill text-bg-light border text-capitalize">
+                    <%= book.category_name || 'General' %>
                   </span>
-                </a>
-              </td>
-              <td data-label="Category">
-                <span class="badge rounded-pill text-bg-light border text-dark fw-normal text-capitalize">
-                  <%= book.category_name || 'General' %>
-                </span>
-              </td>
-              <td data-label="Copies" class="text-nowrap">
-                <span class="font-monospace fw-semibold <%= isOut ? 'text-danger' : 'text-dark' %>">
-                  <%= available %>
-                </span>
-                <span class="text-secondary small">/ <%= total %></span>
-              </td>
-              <td data-label="Availability" class="text-nowrap">
-                <% if (isOut) { %>
-                  <span class="circ-status-badge circ-status-overdue">None available</span>
-                <% } else if (isLow) { %>
-                  <span class="circ-status-badge circ-status-due-today">Low stock</span>
-                <% } else { %>
-                  <span class="circ-status-badge circ-status-active">In stock</span>
-                <% } %>
-              </td>
-              <td class="pe-3 text-end text-nowrap">
-                <% const issued = Math.max(0, total - available); %>
-                <div class="d-inline-flex align-items-center justify-content-end gap-1">
-                  <a href="/books/<%= book.book_id %>" class="books-action-btn books-action-view" title="View <%= book.title %> details">
-                    <i class="bi bi-eye" aria-hidden="true"></i>
-                    <span>View</span>
-                  </a>
-                  <a href="/books/<%= book.book_id %>/update" class="books-action-btn books-action-edit" title="Edit <%= book.title %>">
-                    <i class="bi bi-pencil" aria-hidden="true"></i>
-                    <span>Edit</span>
-                  </a>
-                  <% if (issued === 0) { %>
-                    <form
-                      action="/books/<%= book.book_id %>/delete"
-                      method="POST"
-                      class="d-inline m-0 p-0"
-                      data-confirm="Are you sure you want to delete '<%= book.title %>'? This will permanently remove the title from the library catalog."
-                      data-btn="Delete Book"
-                      data-title="Delete Book"
-                      data-variant="danger"
-                    >
-                      <button type="submit" class="books-action-btn books-action-delete" title="Delete <%= book.title %>">
-                        <i class="bi bi-trash3" aria-hidden="true"></i>
-                        <span class="visually-hidden">Delete</span>
-                      </button>
-                    </form>
+                </td>
+                <td data-label="Copies" class="text-nowrap">
+                  <span class="font-monospace fw-semibold <%= isOut ? 'text-danger' : 'text-dark' %>">
+                    <%= available %>
+                  </span>
+                  <span class="text-secondary small">/ <%= total %></span>
+                </td>
+                <td data-label="Availability" class="text-nowrap">
+                  <% if (isOut) { %>
+                    <span class="circ-status-badge circ-status-overdue">Out of stock</span>
+                  <% } else if (isLow) { %>
+                    <span class="circ-status-badge circ-status-due-today">Low stock (<%= available %> left)</span>
                   <% } else { %>
-                    <button type="button" class="books-action-btn books-action-disabled" disabled title="Cannot delete: <%= issued %> <%= issued === 1 ? 'copy is' : 'copies are' %> currently on loan">
-                      <i class="bi bi-lock" aria-hidden="true"></i>
-                      <span class="visually-hidden">Delete restricted</span>
-                    </button>
+                    <span class="circ-status-badge circ-status-active">In stock (<%= available %>)</span>
                   <% } %>
-                </div>
-              </td>
-            </tr>
-          <% }) %>
-        <% } else { %>
-          <tr>
-            <td colspan="5" class="text-center py-5">
-              <i class="bi bi-journal-x fs-2 text-secondary mb-2 d-block" aria-hidden="true"></i>
-              <h2 class="h5 fw-bold mb-1 text-dark">No books registered</h2>
-              <p class="text-secondary small mb-3">The library catalog currently has no titles.</p>
-              <a href="/books/new" class="btn btn-success btn-sm px-3">
-                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Add First Book
-              </a>
-            </td>
-          </tr>
-        <% } %>
-        <tr id="booksSearchEmpty" class="d-none">
-          <td colspan="5" class="text-center py-5">
-            <i class="bi bi-search fs-3 text-secondary mb-2 d-block" aria-hidden="true"></i>
-            <h2 class="h6 fw-bold mb-1 text-dark">No matching books found</h2>
-            <p class="text-secondary small mb-0">Try adjusting your search terms or clearing your filters.</p>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-  <div class="directory-count" role="status" data-result-count><%= books.length %> <%= books.length === 1 ? 'title' : 'titles' %></div>
-  </section>
-
-  <% if (typeof totalPages !== 'undefined' && totalPages > 1) { %>
-    <%
-      const current = Number(page) || 1;
-      const params = new URLSearchParams();
-      if (locals.q) params.set('q', q);
-      if (locals.type) params.set('type', type);
-      if (locals.status) params.set('status', status);
-      const extra = params.toString() ? '&' + params.toString() : '';
-
-      const pages = [];
-      for (let i = 1; i <= totalPages; i++) {
-        if (i === 1 || i === totalPages || Math.abs(i - current) <= 2) pages.push(i);
-      }
-    %>
-    <nav aria-label="Page navigation" class="mt-4">
-      <ul class="pagination pagination-sm justify-content-center mb-2">
-        <li class="page-item <%= current <= 1 ? 'disabled' : '' %>">
-          <a class="page-link" href="?page=<%= current - 1 %><%= extra %>">&laquo; Prev</a>
-        </li>
-        <% let last = 0; %>
-        <% pages.forEach((p) => { %>
-          <% if (p - last > 1) { %>
-            <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
-          <% } %>
-          <li class="page-item <%= p === current ? 'active' : '' %>">
-            <a class="page-link" href="?page=<%= p %><%= extra %>" <%= p === current ? 'aria-current="page"' : '' %>><%= p %></a>
-          </li>
-          <% last = p; %>
-        <% }) %>
-        <li class="page-item <%= current >= totalPages ? 'disabled' : '' %>">
-          <a class="page-link" href="?page=<%= current + 1 %><%= extra %>">Next &raquo;</a>
-        </li>
-      </ul>
-      <div class="text-center small text-secondary">
-        Page <%= current %> of <%= totalPages %>
+                </td>
+                <td data-label="Actions" class="text-end text-nowrap">
+                  <div class="d-inline-flex align-items-center justify-content-end gap-1 flex-wrap">
+                    <a
+                      href="/books/<%= book.book_id %>"
+                      class="books-action-btn books-action-view"
+                      data-preserve-catalog
+                      title="View details for <%= book.title %>"
+                    >
+                      <i class="bi bi-eye" aria-hidden="true"></i>
+                      <span>Details</span>
+                    </a>
+                    <% if (!isOut) { %>
+                      <a
+                        href="/circulation/issue?book_id=<%= book.book_id %>"
+                        class="books-action-btn books-action-issue"
+                        title="Issue <%= book.title %>"
+                      >
+                        <i class="bi bi-journal-plus" aria-hidden="true"></i>
+                        <span>Issue</span>
+                      </a>
+                    <% } %>
+                    <a
+                      href="/books/<%= book.book_id %>/update"
+                      class="books-action-btn books-action-edit"
+                      data-preserve-catalog
+                      title="Edit <%= book.title %>"
+                    >
+                      <i class="bi bi-pencil" aria-hidden="true"></i>
+                      <span>Edit</span>
+                    </a>
+                    <% if (issued === 0) { %>
+                      <form
+                        action="/books/<%= book.book_id %>/delete"
+                        method="POST"
+                        class="d-inline m-0 p-0"
+                        data-confirm="Delete '<%= book.title %>' permanently from the catalog?"
+                        data-btn="Delete Book"
+                        data-title="Delete Book"
+                        data-variant="danger"
+                      >
+                        <button type="submit" class="books-action-btn books-action-delete" title="Delete <%= book.title %>">
+                          <i class="bi bi-trash3" aria-hidden="true"></i>
+                          <span class="visually-hidden">Delete <%= book.title %></span>
+                        </button>
+                      </form>
+                    <% } else { %>
+                      <button
+                        type="button"
+                        class="books-action-btn books-action-disabled"
+                        disabled
+                        title="Cannot delete while <%= issued %> <%= issued === 1 ? 'copy is' : 'copies are' %> on loan"
+                      >
+                        <i class="bi bi-lock" aria-hidden="true"></i>
+                        <span class="visually-hidden">Delete restricted</span>
+                      </button>
+                    <% } %>
+                  </div>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
       </div>
-    </nav>
-  <% } %>
+
+      <!-- 2. SHELF VIEW -->
+      <div
+        id="catalogShelfView"
+        class="catalog-shelf-grid <%= activeView === 'shelf' ? '' : 'd-none' %>"
+        role="region"
+        aria-label="Catalog shelf view"
+      >
+        <% books.forEach((book) => {
+          const available = Number(book.available_copies) || 0;
+          const total = Number(book.total_copies) || 0;
+          const isOut = available <= 0;
+          const isLow = !isOut && (available === 1 || (total > 0 && available / total <= 0.25));
+          const catName = (book.category_name || 'General').toLowerCase();
+          const stockState = isOut ? 'out-of-stock' : 'in-stock';
+          const toneIndex = Math.abs(Number(book.book_id) || 0) % 6;
+          const coverUrl = book.cover_url || book.cover || '';
+        %>
+          <article
+            class="shelf-card catalog-item"
+            data-title="<%= (book.title || '').toLowerCase() %>"
+            data-author="<%= (book.author || '').toLowerCase() %>"
+            data-isbn="<%= (book.isbn || '').toLowerCase() %>"
+            data-category="<%= catName %>"
+            data-stock="<%= stockState %>"
+            data-low="<%= isLow ? 'true' : 'false' %>"
+          >
+            <a
+              href="/books/<%= book.book_id %>"
+              class="shelf-cover-link"
+              data-preserve-catalog
+              aria-label="Open details for <%= book.title %> by <%= book.author %>"
+            >
+              <div class="shelf-cover cover-tone-<%= toneIndex %> <%= isOut ? 'is-out' : '' %>">
+                <% if (coverUrl) { %>
+                  <img
+                    src="<%= coverUrl %>"
+                    alt="Cover of <%= book.title %>"
+                    class="shelf-cover-img"
+                    loading="lazy"
+                    onerror="this.remove()"
+                  />
+                <% } %>
+                <div class="shelf-cover-frame" aria-hidden="true">
+                  <span class="shelf-cover-cat"><%= book.category_name || 'General' %></span>
+                  <strong class="shelf-cover-title"><%= book.title %></strong>
+                  <span class="shelf-cover-author"><%= book.author %></span>
+                  <span class="shelf-cover-foot">
+                    <span><%= book.pub_year || '' %></span>
+                    <span>ISBN · <%= String(book.isbn || '').slice(-4) %></span>
+                  </span>
+                </div>
+              </div>
+            </a>
+
+            <div class="shelf-meta">
+              <div class="shelf-meta-top">
+                <% if (isOut) { %>
+                  <span class="circ-status-badge circ-status-overdue">0 of <%= total %> available</span>
+                <% } else if (isLow) { %>
+                  <span class="circ-status-badge circ-status-due-today"><%= available %> of <%= total %> left</span>
+                <% } else { %>
+                  <span class="circ-status-badge circ-status-active"><%= available %> of <%= total %> available</span>
+                <% } %>
+              </div>
+
+              <h2 class="shelf-title">
+                <a href="/books/<%= book.book_id %>" data-preserve-catalog><%= book.title %></a>
+              </h2>
+              <p class="shelf-author"><%= book.author %></p>
+
+              <div class="shelf-actions">
+                <a
+                  href="/books/<%= book.book_id %>"
+                  class="shelf-detail-link"
+                  data-preserve-catalog
+                >
+                  <span>View details</span>
+                  <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                </a>
+                <% if (!isOut) { %>
+                  <a
+                    href="/circulation/issue?book_id=<%= book.book_id %>"
+                    class="shelf-issue-btn"
+                    title="Issue <%= book.title %>"
+                    aria-label="Issue <%= book.title %>"
+                  >
+                    <i class="bi bi-journal-plus" aria-hidden="true"></i>
+                    <span>Issue</span>
+                  </a>
+                <% } %>
+              </div>
+            </div>
+          </article>
+        <% }) %>
+      </div>
+
+      <!-- Shared Empty Search / Filter Match State (works for both List & Shelf) -->
+      <div id="booksSearchEmpty" class="workspace-empty-state d-none" role="status">
+        <span class="workspace-empty-icon" aria-hidden="true">
+          <i class="bi bi-search"></i>
+        </span>
+        <h2>No matching titles found</h2>
+        <p>No books in the catalog match your current search term or selected filters.</p>
+        <button type="button" id="emptyResetBooksBtn" class="books-btn-secondary btn-sm px-3">
+          <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>
+          <span>Clear search &amp; filters</span>
+        </button>
+      </div>
+
+      <div class="directory-count" data-footer-count>
+        <%= books.length %> <%= books.length === 1 ? 'title' : 'titles' %> total
+      </div>
+    <% } else { %>
+      <!-- Distinct Empty Catalog State (Zero books in database) -->
+      <div class="workspace-empty-state workspace-empty-catalog">
+        <span class="workspace-empty-icon" aria-hidden="true">
+          <i class="bi bi-journal-plus"></i>
+        </span>
+        <h2>Your library catalog is empty</h2>
+        <p>There are no titles registered in ShelfWise yet. Add your first volume to begin tracking inventory and checkouts.</p>
+        <a href="/books/new" class="books-btn-primary" data-glass-host="tinted">
+          <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
+          <span>Add the first book</span>
+        </a>
+      </div>
+    <% } %>
+  </section>
 
   <script>
     (function () {
@@ -250,61 +398,162 @@
       const categoryFilter = document.getElementById('categoryFilter');
       const availabilityFilter = document.getElementById('availabilityFilter');
       const resetBtn = document.getElementById('resetFiltersBtn');
-      const rows = Array.from(document.querySelectorAll('#booksTable .book-row'));
-      const emptyRow = document.getElementById('booksSearchEmpty');
+      const emptyResetBtn = document.getElementById('emptyResetBooksBtn');
+      const viewListBtn = document.getElementById('viewListBtn');
+      const viewShelfBtn = document.getElementById('viewShelfBtn');
+      const listView = document.getElementById('catalogListView');
+      const shelfView = document.getElementById('catalogShelfView');
+      const emptyBox = document.getElementById('booksSearchEmpty');
+      const resultCounts = document.querySelectorAll('[data-result-count], [data-footer-count]');
 
-      if (!searchInput || rows.length === 0) return;
+      const listRows = Array.from(document.querySelectorAll('#catalogListView .book-row'));
+      const shelfCards = Array.from(document.querySelectorAll('#catalogShelfView .shelf-card'));
+      const preservableLinks = Array.from(document.querySelectorAll('[data-preserve-catalog]'));
+      const totalCount = listRows.length;
 
-      function debounce(fn, delay) {
-        let timer = null;
-        return function () {
-          clearTimeout(timer);
-          timer = setTimeout(() => fn.apply(this, arguments), delay);
-        };
+      if (!searchInput || totalCount === 0) return;
+
+      // Cache clean base hrefs before adding ?returnTo=
+      preservableLinks.forEach((link) => {
+        const url = new URL(link.getAttribute('href'), window.location.origin);
+        url.searchParams.delete('returnTo');
+        link.dataset.baseHref = url.pathname + url.search;
+      });
+
+      let currentView = viewShelfBtn && viewShelfBtn.getAttribute('aria-pressed') === 'true' ? 'shelf' : 'list';
+
+      function readUrlState() {
+        const params = new URLSearchParams(window.location.search);
+        if (params.has('q')) searchInput.value = params.get('q') || '';
+        if (params.has('category')) categoryFilter.value = (params.get('category') || '').toLowerCase();
+        if (params.has('availability')) availabilityFilter.value = params.get('availability') || '';
+        if (params.get('view') === 'shelf') currentView = 'shelf';
+        else if (params.get('view') === 'list') currentView = 'list';
       }
 
-      function filterBooks() {
+      function syncUrlAndLinks() {
+        const params = new URLSearchParams();
+        const q = searchInput.value.trim();
+        const cat = categoryFilter.value;
+        const avail = availabilityFilter.value;
+
+        if (q) params.set('q', q);
+        if (cat) params.set('category', cat);
+        if (avail) params.set('availability', avail);
+        if (currentView === 'shelf') params.set('view', 'shelf');
+
+        const qs = params.toString();
+        const catalogPath = '/books' + (qs ? '?' + qs : '');
+        window.history.replaceState(null, '', catalogPath);
+
+        preservableLinks.forEach((link) => {
+          const base = link.dataset.baseHref || link.getAttribute('href');
+          if (qs) {
+            const sep = base.includes('?') ? '&' : '?';
+            link.setAttribute('href', base + sep + 'returnTo=' + encodeURIComponent(catalogPath));
+          } else {
+            link.setAttribute('href', base);
+          }
+        });
+
+        const hasFilters = Boolean(q || cat || avail);
+        if (resetBtn) {
+          resetBtn.classList.toggle('is-active-reset', hasFilters);
+        }
+      }
+
+      function applyViewMode(mode) {
+        currentView = mode === 'shelf' ? 'shelf' : 'list';
+        if (viewListBtn) viewListBtn.setAttribute('aria-pressed', String(currentView === 'list'));
+        if (viewShelfBtn) viewShelfBtn.setAttribute('aria-pressed', String(currentView === 'shelf'));
+        applyCatalogState();
+      }
+
+      function matchesItem(el, query, selectedCat, selectedStock) {
+        const title = el.dataset.title || '';
+        const author = el.dataset.author || '';
+        const isbn = el.dataset.isbn || '';
+        const category = el.dataset.category || '';
+        const stock = el.dataset.stock || '';
+        const isLow = el.dataset.low === 'true';
+
+        const matchesQuery = !query || title.includes(query) || author.includes(query) || isbn.includes(query);
+        const matchesCategory = !selectedCat || category === selectedCat;
+        let matchesStock = true;
+        if (selectedStock === 'in-stock') matchesStock = stock === 'in-stock';
+        else if (selectedStock === 'out-of-stock') matchesStock = stock === 'out-of-stock';
+        else if (selectedStock === 'low-stock') matchesStock = isLow;
+
+        return matchesQuery && matchesCategory && matchesStock;
+      }
+
+      function applyCatalogState() {
         const query = searchInput.value.trim().toLowerCase();
         const selectedCat = categoryFilter.value;
         const selectedStock = availabilityFilter.value;
+        const isFiltered = Boolean(query || selectedCat || selectedStock);
+
         let visibleCount = 0;
-
-        for (let i = 0; i < rows.length; i++) {
-          const row = rows[i];
-          const title = row.dataset.title || '';
-          const author = row.dataset.author || '';
-          const isbn = row.dataset.isbn || '';
-          const category = row.dataset.category || '';
-          const stock = row.dataset.stock || '';
-
-          const matchesQuery = !query || title.includes(query) || author.includes(query) || isbn.includes(query);
-          const matchesCategory = !selectedCat || category === selectedCat;
-          const matchesStock = !selectedStock || stock === selectedStock;
-
-          const isVisible = matchesQuery && matchesCategory && matchesStock;
-          row.classList.toggle('d-none', !isVisible);
-          if (isVisible) visibleCount++;
+        for (let i = 0; i < listRows.length; i++) {
+          const ok = matchesItem(listRows[i], query, selectedCat, selectedStock);
+          listRows[i].classList.toggle('d-none', !ok);
+          if (shelfCards[i]) shelfCards[i].classList.toggle('d-none', !ok);
+          if (ok) visibleCount++;
         }
 
-        const resultCount = document.querySelector('[data-result-count]');
-        resultCount.textContent = visibleCount + ' ' + (visibleCount === 1 ? 'title' : 'titles');
-        if (emptyRow) {
-          emptyRow.classList.toggle('d-none', visibleCount > 0);
+        const hasMatches = visibleCount > 0;
+        if (listView) {
+          listView.classList.toggle('d-none', currentView !== 'list' || !hasMatches);
         }
-      }
+        if (shelfView) {
+          shelfView.classList.toggle('d-none', currentView !== 'shelf' || !hasMatches);
+        }
+        if (emptyBox) {
+          emptyBox.classList.toggle('d-none', hasMatches);
+        }
 
-      searchInput.addEventListener('input', debounce(filterBooks, 180));
-      categoryFilter.addEventListener('change', filterBooks);
-      availabilityFilter.addEventListener('change', filterBooks);
-
-      if (resetBtn) {
-        resetBtn.addEventListener('click', function () {
-          searchInput.value = '';
-          categoryFilter.value = '';
-          availabilityFilter.value = '';
-          filterBooks();
+        const label = isFiltered
+          ? `Showing ${visibleCount} of ${totalCount} ${totalCount === 1 ? 'title' : 'titles'}`
+          : `${totalCount} ${totalCount === 1 ? 'title' : 'titles'} in catalog`;
+        resultCounts.forEach((node) => {
+          node.textContent = label;
         });
+
+        syncUrlAndLinks();
       }
+
+      function resetFilters() {
+        searchInput.value = '';
+        categoryFilter.value = '';
+        availabilityFilter.value = '';
+        applyCatalogState();
+        searchInput.focus();
+      }
+
+      searchInput.addEventListener('input', applyCatalogState);
+      // Support barcode scanners sending ISBN + Enter
+      searchInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          applyCatalogState();
+        }
+      });
+
+      categoryFilter.addEventListener('change', applyCatalogState);
+      availabilityFilter.addEventListener('change', applyCatalogState);
+
+      if (viewListBtn) viewListBtn.addEventListener('click', () => applyViewMode('list'));
+      if (viewShelfBtn) viewShelfBtn.addEventListener('click', () => applyViewMode('shelf'));
+      if (resetBtn) resetBtn.addEventListener('click', resetFilters);
+      if (emptyResetBtn) emptyResetBtn.addEventListener('click', resetFilters);
+
+      window.addEventListener('pageshow', () => {
+        readUrlState();
+        applyCatalogState();
+      });
+
+      readUrlState();
+      applyCatalogState();
     })();
   </script>
 </div>

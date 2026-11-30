@@ -2,15 +2,35 @@ const express = require('express');
 const router = express.Router({ mergeParams: true });
 const wrapAsync = require('../utils/wrapAsync.js');
 const db = require('../config/db.js');
-const { resolve } = require('path');
+
+function sanitizeBooksBackUrl(raw) {
+  const value = typeof raw === 'string' ? raw.trim() : '';
+  if (value.startsWith('/books') && !value.startsWith('//')) {
+    return value;
+  }
+  return '/books';
+}
 
 // View All Books
 router.get(
   '/',
   wrapAsync(async (req, res) => {
-    const sql = `SELECT * from book_details`;
+    const sql = `SELECT * FROM book_details`;
     const [books] = await db.query(sql);
-    res.render('books/books.ejs', { books });
+    const initialView = req.query.view === 'shelf' ? 'shelf' : 'list';
+    const initialQuery = typeof req.query.q === 'string' ? req.query.q : '';
+    const initialCategory =
+      typeof req.query.category === 'string' ? req.query.category : '';
+    const initialAvailability =
+      typeof req.query.availability === 'string' ? req.query.availability : '';
+
+    res.render('books/books.ejs', {
+      books,
+      initialView,
+      initialQuery,
+      initialCategory,
+      initialAvailability,
+    });
   }),
 );
 
@@ -18,16 +38,17 @@ router.get(
 router.get(
   '/new',
   wrapAsync(async (req, res) => {
+    const backUrl = sanitizeBooksBackUrl(req.query.returnTo);
     const [categories] = await db.query(
       `SELECT category_id, category_name
        FROM category
        ORDER BY category_name`,
     );
-    res.render('books/new.ejs', { categories });
+    res.render('books/new.ejs', { categories, backUrl });
   }),
 );
 
-// view single book
+// View single book
 router.get(
   '/:book_id',
   wrapAsync(async (req, res) => {
@@ -51,11 +72,20 @@ router.get(
        ORDER BY i.due_date ASC`,
       [bookId],
     );
-    res.render('books/view.ejs', { book, activeLoans: activeLoans || [] });
+    const backUrl = sanitizeBooksBackUrl(req.query.returnTo);
+    const backQuery =
+      backUrl !== '/books' ? `returnTo=${encodeURIComponent(backUrl)}` : '';
+
+    res.render('books/view.ejs', {
+      book,
+      activeLoans: activeLoans || [],
+      backUrl,
+      backQuery,
+    });
   }),
 );
 
-// Book update.ejs
+// Book update form
 router.get(
   '/:book_id/update',
   wrapAsync(async (req, res) => {
@@ -64,27 +94,28 @@ router.get(
       if (!Number.isSafeInteger(bookId) || bookId <= 0) {
         return res.status(400).send('Invalid book ID');
       }
-      // 1. Fetch the selected book
       const [bookRows] = await db.query(
-        `SELECT *
-       FROM books
-       WHERE book_id = ?`,
+        `SELECT * FROM books WHERE book_id = ?`,
         [bookId],
       );
       if (bookRows.length === 0) {
         return res.status(404).send('Book not found');
       }
       const book = bookRows[0];
-      // 2. Fetch all categories from the separate category table
       const [categories] = await db.query(
         `SELECT category_id, category_name
-       FROM category
-       ORDER BY category_name`,
+         FROM category
+         ORDER BY category_name`,
       );
-      // 3. Pass both datasets to EJS
+      const backUrl = sanitizeBooksBackUrl(req.query.returnTo);
+      const backQuery =
+        backUrl !== '/books' ? `returnTo=${encodeURIComponent(backUrl)}` : '';
+
       res.render('books/update.ejs', {
         book,
         categories,
+        backUrl,
+        backQuery,
       });
     } catch (err) {
       console.error('Error loading update form:', err);
@@ -93,44 +124,45 @@ router.get(
   }),
 );
 
-// -[ ] : Error -> Delete must be method override or POST
-// router.get(
-//   '/:book_id/delete',
-//   wrapAsync(async (req, res) => {
-//     const book_id = req.params.book_id;
-//     const sql = `delete from books where book_id = ?`;
-//     await db.query(sql, [book_id]);
-//     res.redirect('/books');
-//   })
-// );
-
+// Delete book
 router.post('/:book_id/delete', async (req, res, next) => {
   try {
     const book_id = req.params.book_id;
-    // active loan check handler
     const [rows] = await db.query(
-      'select count(i.book_id) as active_loans from issue i where book_id = ?',
+      'SELECT COUNT(i.book_id) AS active_loans FROM issue i WHERE book_id = ? AND i.return_date IS NULL',
       [book_id],
     );
     if (rows[0].active_loans > 0) {
       req.flash(
         'warning',
-        `Book Cannot be deleted, It has ${rows[0].active_loans} active loan`,
+        `Book cannot be deleted while ${rows[0].active_loans} ${rows[0].active_loans === 1 ? 'copy is' : 'copies are'} on loan.`,
       );
       req.session.save((err) => {
-        if (err) {
-          next(err);
-        }
+        if (err) return next(err);
         return res.redirect(`/books/${book_id}`);
       });
       return;
     }
-    // deletion
-    const sql = `delete from books where book_id = ?`;
-    await db.query(sql, [book_id]);
+    const [historyRows] = await db.query(
+      'SELECT COUNT(i.book_id) AS history_count FROM issue i WHERE book_id = ?',
+      [book_id],
+    );
+    if (historyRows[0].history_count > 0) {
+      req.flash(
+        'warning',
+        `Book cannot be deleted because it is referenced in ${historyRows[0].history_count} circulation record(s).`,
+      );
+      req.session.save((err) => {
+        if (err) return next(err);
+        return res.redirect(`/books/${book_id}`);
+      });
+      return;
+    }
+    await db.query(`DELETE FROM books WHERE book_id = ?`, [book_id]);
+    req.flash('success', 'Book deleted from catalog.');
     res.redirect('/books');
   } catch (err) {
-    req.flash('error', `${err.code}`);
+    req.flash('error', `${err.code || 'Unable to delete book.'}`);
     res.redirect('/books');
   }
 });
@@ -148,17 +180,23 @@ router.post(
       pub_year,
       category_id,
       total_copies,
+      returnTo,
     } = req.body;
     const [issuedRows] = await db.query(
-      'SELECT count(*) as active FROM issue where book_id = ? AND return_date is null',
+      'SELECT COUNT(*) AS active FROM issue WHERE book_id = ? AND return_date IS NULL',
       [book_id],
     );
-    if (!issuedRows[0]) {
-      req.flash('error', 'No Active Loans');
+    const activeLoans = issuedRows[0] ? Number(issuedRows[0].active) || 0 : 0;
+    const parsedTotal = Number(total_copies);
+    if (!Number.isInteger(parsedTotal) || parsedTotal < activeLoans) {
+      req.flash(
+        'error',
+        `Total copies cannot be less than the ${activeLoans} ${activeLoans === 1 ? 'copy' : 'copies'} currently on loan.`,
+      );
+      return res.redirect(`/books/${book_id}/update`);
     }
-    const activeLoans = issuedRows[0].active;
-    const newAvailable = Math.max(0, Number(total_copies) - activeLoans);
-    const sql = `UPDATE books SET isbn = ?, title = ?, author = ?, publisher = ?, pub_year = ?, category_id = ?, total_copies = ?, available_copies = ? where book_id = ?`;
+    const newAvailable = Math.max(0, parsedTotal - activeLoans);
+    const sql = `UPDATE books SET isbn = ?, title = ?, author = ?, publisher = ?, pub_year = ?, category_id = ?, total_copies = ?, available_copies = ? WHERE book_id = ?`;
     await db.query(sql, [
       isbn,
       title,
@@ -166,12 +204,17 @@ router.post(
       publisher,
       pub_year,
       category_id,
-      total_copies,
+      parsedTotal,
       newAvailable,
       book_id,
     ]);
-    req.flash('success', `Book info updated Successfully!`);
-    res.redirect(`/books/${book_id}`);
+    req.flash('success', `Book details updated.`);
+    const safeReturn = sanitizeBooksBackUrl(returnTo);
+    const suffix =
+      safeReturn !== '/books'
+        ? `?returnTo=${encodeURIComponent(safeReturn)}`
+        : '';
+    res.redirect(`/books/${book_id}${suffix}`);
   }),
 );
 
@@ -181,17 +224,15 @@ router.post(
   wrapAsync(async (req, res) => {
     const { isbn, title, author, publisher, pub_year, total_copies } = req.body;
     let resolvedCategoryId = req.body.category_id;
-    console.log(resolvedCategoryId);
     if (resolvedCategoryId === 'other' && req.body.new_category_name) {
       const [categoryResult] = await db.query(
-        `INSERT INTO category (category_name) values (?)`,
+        `INSERT INTO category (category_name) VALUES (?)`,
         [req.body.new_category_name.trim()],
       );
       resolvedCategoryId = categoryResult.insertId;
-      console.log(resolvedCategoryId);
     }
-    const sql = `insert into books (isbn,title,author,publisher,pub_year,category_id,total_copies,available_copies)  values(?,?,?,?,?,?,?,?)`;
-    const insert_book = await db.query(sql, [
+    const sql = `INSERT INTO books (isbn, title, author, publisher, pub_year, category_id, total_copies, available_copies) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
+    await db.query(sql, [
       isbn,
       title,
       author,
@@ -201,6 +242,7 @@ router.post(
       total_copies,
       total_copies,
     ]);
+    req.flash('success', `"${title}" added to the catalog.`);
     res.redirect('/books');
   }),
 );

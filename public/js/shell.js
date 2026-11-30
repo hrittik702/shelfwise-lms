@@ -1,12 +1,14 @@
 (() => {
   for (const toggle of document.querySelectorAll('.sw-password-toggle')) {
     const input = document.getElementById(toggle.getAttribute('aria-controls'));
+    if (!input) continue;
     toggle.addEventListener('click', () => {
       const visible = input.type === 'password';
       input.type = visible ? 'text' : 'password';
       toggle.setAttribute('aria-pressed', String(visible));
       toggle.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
-      toggle.querySelector('i').className = visible ? 'bi bi-eye-slash' : 'bi bi-eye';
+      const icon = toggle.querySelector('i');
+      if (icon) icon.className = visible ? 'bi bi-eye-slash' : 'bi bi-eye';
     });
   }
 
@@ -15,29 +17,56 @@
   const openButton = document.querySelector('.sw-menu-toggle');
   const closeButton = sidebar.querySelector('.sw-menu-close');
   const scrim = document.querySelector('.sw-scrim');
-  const frame = document.querySelector('.sw-frame');
-  const smallScreen = window.matchMedia('(max-width: 800px)');
+  const mainEl = document.getElementById('main');
+  const footerEl = document.querySelector('.sw-footer');
+  const smallScreen = window.matchMedia('(max-width: 820px)');
+
+  if (!openButton || !closeButton || !scrim) return;
 
   function setOpen(open) {
-    document.body.classList.toggle('sw-menu-open', open);
-    scrim.hidden = !open;
-    openButton.setAttribute('aria-expanded', String(open));
-    frame.inert = open;
-    sidebar.inert = smallScreen.matches && !open;
-    if (open) closeButton.focus();
+    const isOpen = Boolean(open);
+    document.body.classList.toggle('sw-menu-open', isOpen);
+    scrim.hidden = !isOpen;
+    openButton.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    const lockBackground = isOpen && smallScreen.matches;
+    if (mainEl) mainEl.inert = lockBackground;
+    if (footerEl) footerEl.inert = lockBackground;
+    sidebar.inert = smallScreen.matches && !isOpen;
+    if (lockBackground) {
+      closeButton.focus();
+    }
   }
+
   function closeNavigation() {
+    const wasOpen = !scrim.hidden;
     setOpen(false);
-    openButton.focus();
+    if (wasOpen) {
+      openButton.focus();
+    }
   }
+
   openButton.addEventListener('click', () => setOpen(true));
   closeButton.addEventListener('click', closeNavigation);
   scrim.addEventListener('click', closeNavigation);
-  document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && !document.querySelector('dialog[open]') && !scrim.hidden) closeNavigation();
-    if (event.key !== 'Tab' || scrim.hidden || document.querySelector('dialog[open]')) return;
-    const controls = sidebar.querySelectorAll('a, button');
-    const first = controls[0], last = controls[controls.length - 1];
+
+  document.addEventListener('keydown', (event) => {
+    const hasOpenModal = Boolean(
+      document.querySelector('dialog[open], .modal.show'),
+    );
+    if (event.key === 'Escape' && !hasOpenModal && !scrim.hidden) {
+      event.preventDefault();
+      closeNavigation();
+      return;
+    }
+    if (event.key !== 'Tab' || scrim.hidden || hasOpenModal) return;
+    const controls = Array.from(
+      sidebar.querySelectorAll(
+        'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((el) => el.offsetParent !== null);
+    if (!controls.length) return;
+    const first = controls[0];
+    const last = controls[controls.length - 1];
     if (event.shiftKey && document.activeElement === first) {
       event.preventDefault();
       last.focus();
@@ -46,6 +75,7 @@
       first.focus();
     }
   });
+
   smallScreen.addEventListener('change', () => setOpen(false));
   setOpen(false);
 })();

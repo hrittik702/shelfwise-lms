@@ -5,97 +5,485 @@
     users: 'M16 20v-1.8c0-2.4-2-4.2-4.6-4.2H8.1c-2.5 0-4.6 1.8-4.6 4.2V20 M13.5 7.7a3.7 3.7 0 1 1-7.4 0 3.7 3.7 0 0 1 7.4 0z M20.7 20v-1.8a4 4 0 0 0-3.2-3.9 M16.3 4.3a3.7 3.7 0 0 1 0 7',
     circulation: 'M3.5 7h16.8m-4.5-4.5L20.3 7l-4.5 4.5 M20.5 17H3.7m4.5-4.5L3.7 17l4.5 4.5',
     clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0z M12 6.5v5.7l3.6 2.1',
+    calendar: 'M4 6.5h16v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19.5z M8 3.5v4 M16 3.5v4 M4 10.5h16',
     arrow: 'M5 12h14m-5.5-5.5L19 12l-5.5 5.5',
     diagonal: 'M6.5 17.5l11-11m-10 0h10v10',
     chevron: 'M9 6l6 6-6 6',
     issue: 'M3 6.5c3-.6 5.4.1 8 1.6 2.6-1.5 5-2.2 8-1.6v5 M3 6.5v12c3-.5 5.5.1 8 1.7V8.1 M11 20.2c1.1-.6 2-.9 3.2-1.3 M18.5 13.3v7.4m-3.7-3.7h7.4',
-    member: 'M14.2 7.7a3.7 3.7 0 1 1-7.4 0 3.7 3.7 0 0 1 7.4 0z M3 20v-1.8c0-2.3 2-4.2 4.6-4.2H12c1.4 0 2.6.5 3.5 1.3 M19.2 7.5v7m-3.5-3.5h7',
     fine: 'M5 3.5l2 .9 2-.9 3 .9 3-.9 2 .9 2-.9v17l-2-1-2 1-3-1-3 1-2-1-2 1z M8.5 9h7m-7 4h5',
+    check: 'M20 6.5L9.5 17 4.5 12',
   };
   function icon(name) {
-    return `<svg class="desk-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${paths[name]}"/></svg>`;
+    return `<svg class="desk-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${paths[name]}"/></svg>`;
   }
+
+  const overdueTotal = Number(stats.overdue) || 0;
   const metrics = [
-    { label: 'Catalog titles', value: stats.titles, href: '/books', icon: 'book', tone: 'sage' },
-    { label: 'Library members', value: stats.members, href: '/members', icon: 'users', tone: 'gold' },
-    { label: 'Active loans', value: stats.loans, href: '/circulation', icon: 'circulation', tone: 'blue' },
-    { label: 'Overdue loans', value: stats.overdue, href: '/circulation?tab=overdue', icon: 'clock', tone: 'clay' },
+    {
+      label: 'Catalog titles',
+      detail: 'Browse full collection',
+      value: stats.titles,
+      href: '/books',
+      icon: 'book',
+      tone: 'sage',
+      urgent: false,
+    },
+    {
+      label: 'Library members',
+      detail: 'Students & faculty',
+      value: stats.members,
+      href: '/members',
+      icon: 'users',
+      tone: 'gold',
+      urgent: false,
+    },
+    {
+      label: 'Active loans',
+      detail: 'Currently checked out',
+      value: stats.loans,
+      href: '/circulation?tab=active',
+      icon: 'circulation',
+      tone: 'blue',
+      urgent: false,
+    },
+    {
+      label: 'Overdue loans',
+      detail: overdueTotal > 0 ? 'Past due date' : 'All loans on schedule',
+      value: overdueTotal,
+      href: '/circulation?tab=overdue',
+      icon: 'clock',
+      tone: 'clay',
+      urgent: overdueTotal > 0,
+    },
   ];
-  const shortcuts = [
-    { label: 'Add a book', href: '/books/new', icon: 'issue', tone: 'sage' },
-    { label: 'Register a member', href: '/members/new', icon: 'member', tone: 'gold' },
-    { label: 'Review fines', href: '/fine', icon: 'fine', tone: 'clay' },
-  ];
+
+  const totalAttentionCount =
+    attention.overdueCount + attention.dueTodayCount + attention.unpaidFinesCount;
 %>
+
 <div class="library-desk">
+  <!-- Split Illustrated Hero -->
   <section class="desk-hero" aria-labelledby="desk-heading">
-    <div class="desk-art" aria-hidden="true"><img src="/assets/reading-room.webp" alt="" fetchpriority="high" /></div>
     <div class="desk-intro">
-      <span class="desk-eyebrow">Library workspace</span>
+      <span class="desk-eyebrow">College Library Staff Desk</span>
       <h1 id="desk-heading">Library overview</h1>
-      <p>Your collection, members, and lending activity in one place.</p>
+      <p>
+        Manage daily lending, monitor due dates, and tend your academic collection from a calm, unified desk.
+      </p>
       <div class="desk-hero-actions">
-        <a class="desk-primary" href="/circulation/issue"><%- icon('issue') %> Issue a book</a>
-        <a class="desk-secondary" href="/books">Browse catalog <%- icon('arrow') %></a>
+        <a class="desk-primary" data-glass-host="tinted" href="/circulation/issue">
+          <%- icon('issue') %>
+          <span>Issue a Book</span>
+        </a>
+        <a class="desk-secondary" href="/books">
+          <span>Browse Catalog</span>
+          <%- icon('arrow') %>
+        </a>
       </div>
+    </div>
+    <div class="desk-art" aria-hidden="true">
+      <img
+        src="/assets/reading-room.webp"
+        alt=""
+        width="1200"
+        height="800"
+        fetchpriority="high"
+      />
     </div>
   </section>
 
+  <!-- Four Live Metrics -->
   <section class="desk-metrics" aria-label="Library totals">
     <% for (const metric of metrics) { %>
-      <a class="desk-metric" href="<%= metric.href %>">
-        <span class="desk-metric-top"><span class="desk-iconbox desk-tone-<%= metric.tone %>"><%- icon(metric.icon) %></span><span class="desk-metric-link"><%- icon('diagonal') %></span></span>
+      <a class="desk-metric <%= metric.urgent ? 'desk-metric-urgent' : '' %>" href="<%= metric.href %>">
+        <span class="desk-metric-top">
+          <span class="desk-iconbox desk-tone-<%= metric.tone %>"><%- icon(metric.icon) %></span>
+          <span class="desk-metric-link" aria-hidden="true"><%- icon('diagonal') %></span>
+        </span>
         <strong class="desk-number"><%= Number(metric.value).toLocaleString('en-IN') %></strong>
         <span class="desk-metric-label"><%= metric.label %></span>
+        <span class="desk-metric-sub"><%= metric.detail %></span>
       </a>
     <% } %>
   </section>
 
+  <!-- Circulation Chart + Needs Attention Panel -->
   <div class="desk-panels">
     <section id="circulation-activity" class="desk-panel desk-chart-panel" aria-labelledby="activity-title">
       <div class="desk-panel-head">
-        <h2 id="activity-title">Circulation activity</h2>
+        <div>
+          <h2 id="activity-title">Circulation activity</h2>
+          <p class="desk-panel-sub">
+            Daily checkouts and returns across the last <%= period %> days
+          </p>
+        </div>
         <nav class="desk-periods" aria-label="Circulation chart period">
-          <% for (const length of [7, 28]) { %><a href="/?period=<%= length %>#circulation-activity" <%- period === length ? 'aria-current="true"' : '' %>><%= length %> days</a><% } %>
+          <% for (const length of [7, 28]) { %>
+            <a
+              href="/?period=<%= length %>#circulation-activity"
+              <%- period === length ? 'aria-current="page"' : '' %>
+            >
+              <%= length %> days
+            </a>
+          <% } %>
         </nav>
       </div>
-      <div class="desk-chart-legend"><span><i></i>Issued</span><span><i></i>Returned</span></div>
-      <div class="desk-chart" aria-label="<%= period %>-day circulation. Focus a column to read the counts.">
+
+      <div class="desk-chart-legend" aria-label="Chart legend">
+        <span>
+          <i class="desk-swatch desk-swatch-issued" aria-hidden="true"></i>
+          Issued <strong>(<%= chart.totalIssued %>)</strong>
+        </span>
+        <span>
+          <i class="desk-swatch desk-swatch-returned" aria-hidden="true"></i>
+          Returned <strong>(<%= chart.totalReturned %>)</strong>
+        </span>
+        <span class="desk-chart-hint">Hover, tap, or focus a bar for details</span>
+      </div>
+
+      <div class="desk-chart" role="region" aria-label="<%= period %>-day circulation chart">
         <div class="desk-plot">
-          <div class="desk-gridlines" aria-hidden="true"><% for (const tick of chart.ticks) { %><div><span><%= tick %></span></div><% } %></div>
-          <div class="desk-bars" style="--desk-columns: <%= chart.buckets.length %>">
-            <% chart.buckets.forEach((bucket, index) => { %>
-              <div tabindex="0" role="img" class="desk-bar-group" style="--desk-delay: <%= index * 35 %>ms" aria-label="<%= bucket.range %>, <%= bucket.issued %> issued, <%= bucket.returned %> returned">
-                <span class="desk-bar desk-issued" style="height: <%= bucket.issued / chart.max * 100 %>%"></span><span class="desk-bar desk-returned" style="height: <%= bucket.returned / chart.max * 100 %>%"></span>
-                <span class="desk-tooltip" aria-hidden="true"><strong><%= bucket.range %></strong><%= bucket.issued %> issued · <%= bucket.returned %> returned</span>
-              </div>
+          <div class="desk-gridlines" aria-hidden="true">
+            <% for (const tick of chart.ticks) { %>
+              <div><span><%= tick %></span></div>
+            <% } %>
+          </div>
+
+          <div
+            class="desk-bars <%= !chart.hasActivity ? 'is-empty' : '' %>"
+            style="--desk-columns: <%= chart.buckets.length %>"
+            id="deskChartBars"
+          >
+            <% chart.buckets.forEach((bucket, index) => {
+              const issuedPct = chart.max > 0 ? (bucket.issued / chart.max) * 100 : 0;
+              const returnedPct = chart.max > 0 ? (bucket.returned / chart.max) * 100 : 0;
+              const alignClass = index === 0 ? 'tooltip-start' : (index === chart.buckets.length - 1 ? 'tooltip-end' : '');
+            %>
+              <button
+                type="button"
+                class="desk-bar-group <%= alignClass %>"
+                style="--desk-delay: <%= index * 35 %>ms"
+                aria-label="<%= bucket.range %>: <%= bucket.issued %> issued, <%= bucket.returned %> returned"
+                aria-expanded="false"
+              >
+                <span
+                  class="desk-bar desk-issued <%= bucket.issued > 0 ? 'has-val' : '' %>"
+                  style="height: <%= issuedPct %>%"
+                ></span>
+                <span
+                  class="desk-bar desk-returned <%= bucket.returned > 0 ? 'has-val' : '' %>"
+                  style="height: <%= returnedPct %>%"
+                ></span>
+                <span class="desk-tooltip" role="tooltip">
+                  <strong><%= bucket.range %></strong>
+                  <span><b class="dot-issued"></b> <%= bucket.issued %> issued</span>
+                  <span><b class="dot-returned"></b> <%= bucket.returned %> returned</span>
+                </span>
+              </button>
             <% }) %>
           </div>
-          <% if (!chart.hasActivity) { %><span class="desk-chart-empty">No checkouts or returns in this period.</span><% } %>
+
+          <% if (!chart.hasActivity) { %>
+            <div class="desk-chart-empty" role="status">
+              <i class="bi bi-bar-chart" aria-hidden="true"></i>
+              <div>
+                <strong>No circulation activity in these <%= period %> days</strong>
+                <span>New checkouts and returns will populate this chart automatically.</span>
+              </div>
+            </div>
+          <% } %>
         </div>
-        <div class="desk-chart-labels" style="--desk-columns: <%= chart.buckets.length %>" aria-hidden="true"><% for (const bucket of chart.buckets) { %><span><%= bucket.label %></span><% } %></div>
+
+        <div class="desk-chart-labels" style="--desk-columns: <%= chart.buckets.length %>" aria-hidden="true">
+          <% for (const bucket of chart.buckets) { %>
+            <span><%= bucket.label %></span>
+          <% } %>
+        </div>
       </div>
     </section>
 
-    <section class="desk-panel desk-shortcuts" aria-labelledby="shortcut-title">
-      <div class="desk-panel-head"><h2 id="shortcut-title">Quick actions</h2></div>
-      <div class="desk-shortcut-list">
-        <% for (const shortcut of shortcuts) { %><a href="<%= shortcut.href %>"><span class="desk-iconbox desk-tone-<%= shortcut.tone %>"><%- icon(shortcut.icon) %></span><span><%= shortcut.label %></span><%- icon('chevron') %></a><% } %>
+    <!-- Needs Attention Panel -->
+    <section class="desk-panel desk-attention" aria-labelledby="attention-title">
+      <div class="desk-panel-head">
+        <div>
+          <h2 id="attention-title">Needs attention</h2>
+          <p class="desk-panel-sub">
+            <%= totalAttentionCount > 0
+              ? 'Items requiring staff follow-up today'
+              : 'All desk queues are currently clear' %>
+          </p>
+        </div>
+        <% if (totalAttentionCount > 0) { %>
+          <span class="desk-attention-pill desk-attention-pill-alert">
+            <%= totalAttentionCount %> open
+          </span>
+        <% } else { %>
+          <span class="desk-attention-pill desk-attention-pill-clear">
+            All clear
+          </span>
+        <% } %>
+      </div>
+
+      <div class="desk-attention-list">
+        <!-- 1. Overdue Loans -->
+        <div class="desk-attention-item <%= attention.overdueCount > 0 ? 'is-urgent' : '' %>">
+          <a href="/circulation?tab=overdue" class="desk-attention-main">
+            <span class="desk-iconbox <%= attention.overdueCount > 0 ? 'desk-tone-clay' : 'desk-tone-sage' %>">
+              <%- icon(attention.overdueCount > 0 ? 'clock' : 'check') %>
+            </span>
+            <span class="desk-attention-copy">
+              <strong>Overdue loans</strong>
+              <span>
+                <%= attention.overdueCount > 0
+                  ? `${attention.overdueCount} active ${attention.overdueCount === 1 ? 'loan' : 'loans'} past due date`
+                  : 'No active loans past due date' %>
+              </span>
+            </span>
+            <span class="desk-attention-badge <%= attention.overdueCount > 0 ? 'badge-clay' : 'badge-sage' %>">
+              <%= attention.overdueCount > 0 ? `${attention.overdueCount} overdue` : '0 overdue' %>
+            </span>
+          </a>
+          <% if (attention.overdueItems.length > 0) { %>
+            <div class="desk-attention-records">
+              <% for (const item of attention.overdueItems) { %>
+                <a href="/circulation/<%= item.issue_id %>/return" class="desk-record-chip">
+                  <span class="text-truncate"><strong><%= item.book_title %></strong> · <%= item.member_name %></span>
+                  <span class="desk-chip-meta"><%= item.days_overdue %>d late &rarr;</span>
+                </a>
+              <% } %>
+            </div>
+          <% } %>
+        </div>
+
+        <!-- 2. Due Today Loans -->
+        <div class="desk-attention-item <%= attention.dueTodayCount > 0 ? 'is-watch' : '' %>">
+          <a href="/circulation?tab=due-today" class="desk-attention-main">
+            <span class="desk-iconbox <%= attention.dueTodayCount > 0 ? 'desk-tone-gold' : 'desk-tone-sage' %>">
+              <%- icon(attention.dueTodayCount > 0 ? 'calendar' : 'check') %>
+            </span>
+            <span class="desk-attention-copy">
+              <strong>Due today</strong>
+              <span>
+                <%= attention.dueTodayCount > 0
+                  ? `${attention.dueTodayCount} ${attention.dueTodayCount === 1 ? 'book' : 'books'} expected back today`
+                  : 'No loans scheduled due today' %>
+              </span>
+            </span>
+            <span class="desk-attention-badge <%= attention.dueTodayCount > 0 ? 'badge-gold' : 'badge-sage' %>">
+              <%= attention.dueTodayCount > 0 ? `${attention.dueTodayCount} due` : '0 due' %>
+            </span>
+          </a>
+          <% if (attention.dueTodayItems.length > 0) { %>
+            <div class="desk-attention-records">
+              <% for (const item of attention.dueTodayItems) { %>
+                <a href="/circulation/<%= item.issue_id %>/return" class="desk-record-chip">
+                  <span class="text-truncate"><strong><%= item.book_title %></strong> · <%= item.member_name %></span>
+                  <span class="desk-chip-meta">Return &rarr;</span>
+                </a>
+              <% } %>
+            </div>
+          <% } %>
+        </div>
+
+        <!-- 3. Unpaid Fines -->
+        <div class="desk-attention-item <%= attention.unpaidFinesCount > 0 ? 'is-urgent' : '' %>">
+          <a href="/fine?status=unpaid" class="desk-attention-main">
+            <span class="desk-iconbox <%= attention.unpaidFinesCount > 0 ? 'desk-tone-clay' : 'desk-tone-sage' %>">
+              <%- icon(attention.unpaidFinesCount > 0 ? 'fine' : 'check') %>
+            </span>
+            <span class="desk-attention-copy">
+              <strong>Unpaid fines</strong>
+              <span>
+                <%= attention.unpaidFinesCount > 0
+                  ? `₹${attention.unpaidFinesAmount.toLocaleString('en-IN')} across ${attention.unpaidFinesCount} ${attention.unpaidFinesCount === 1 ? 'account' : 'accounts'}`
+                  : 'Zero unsettled fine balances' %>
+              </span>
+            </span>
+            <span class="desk-attention-badge <%= attention.unpaidFinesCount > 0 ? 'badge-clay' : 'badge-sage' %>">
+              <%= attention.unpaidFinesCount > 0 ? `₹${attention.unpaidFinesAmount}` : '₹0 due' %>
+            </span>
+          </a>
+          <% if (attention.unpaidItems.length > 0) { %>
+            <div class="desk-attention-records">
+              <% for (const item of attention.unpaidItems) { %>
+                <a href="/members/<%= item.member_id %>" class="desk-record-chip">
+                  <span class="text-truncate"><strong><%= item.member_name %></strong> · <%= item.book_title %></span>
+                  <span class="desk-chip-meta">₹<%= item.amount %> &rarr;</span>
+                </a>
+              <% } %>
+            </div>
+          <% } %>
+        </div>
       </div>
     </section>
   </div>
 
+  <!-- Recent Transactions -->
   <section class="desk-panel desk-recent" aria-labelledby="recent-title">
-    <div class="desk-panel-head"><h2 id="recent-title">Recent transactions</h2><a class="desk-text-link" href="/circulation?tab=all">View all <%- icon('arrow') %></a></div>
+    <div class="desk-panel-head">
+      <div>
+        <h2 id="recent-title">Recent transactions</h2>
+        <p class="desk-panel-sub">Latest checkouts and returns across the circulation desk</p>
+      </div>
+      <a class="desk-text-link" href="/circulation?tab=all">
+        <span>Full circulation history</span>
+        <%- icon('arrow') %>
+      </a>
+    </div>
+
     <% if (recent.length) { %>
       <div class="desk-table-scroll" tabindex="0" role="region" aria-label="Recent transactions">
-        <table><thead><tr><th scope="col">Book</th><th scope="col">Member</th><th scope="col">Last activity</th><th scope="col">Status</th></tr></thead>
-          <tbody><% for (const loan of recent) { %><tr>
-            <td><a href="/books/<%= loan.book_id %>"><%= loan.title %></a></td><td><a href="/members/<%= loan.member_id %>"><%= loan.name %></a></td><td><%= loan.activity_date %></td>
-            <td><span class="desk-status <%= loan.status === 'Returned' ? 'desk-tone-sage' : loan.status === 'Overdue' ? 'desk-tone-clay' : 'desk-tone-blue' %>"><%= loan.status %></span></td>
-          </tr><% } %></tbody>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Book</th>
+              <th scope="col">Member</th>
+              <th scope="col">Date</th>
+              <th scope="col">Status</th>
+              <th scope="col" class="text-end">Record</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% for (const loan of recent) {
+              const statusTone =
+                loan.status === 'Returned'
+                  ? 'desk-tone-sage'
+                  : loan.status === 'Overdue'
+                    ? 'desk-tone-clay'
+                    : loan.status === 'Due today'
+                      ? 'desk-tone-gold'
+                      : 'desk-tone-blue';
+            %>
+              <tr>
+                <td data-label="Book">
+                  <a href="/books/<%= loan.book_id %>" class="desk-book-link"><%= loan.title %></a>
+                </td>
+                <td data-label="Member">
+                  <a href="/members/<%= loan.member_id %>"><%= loan.name %></a>
+                </td>
+                <td data-label="Date"><%= loan.activity_date %></td>
+                <td data-label="Status">
+                  <span class="desk-status <%= statusTone %>"><%= loan.status %></span>
+                </td>
+                <td data-label="Action" class="text-end">
+                  <% if (!loan.return_date) { %>
+                    <a href="/circulation/<%= loan.issue_id %>/return" class="desk-row-action">Return</a>
+                  <% } else { %>
+                    <a href="/circulation?tab=returned" class="desk-row-action desk-row-action-muted">Loan #<%= loan.issue_id %></a>
+                  <% } %>
+                </td>
+              </tr>
+            <% } %>
+          </tbody>
         </table>
       </div>
-    <% } else { %><p class="desk-empty-recent">Your first checkout will appear here. <a href="/circulation/issue">Issue a book</a></p><% } %>
+    <% } else { %>
+      <div class="desk-empty-recent">
+        <i class="bi bi-journal-bookmark" aria-hidden="true"></i>
+        <div>
+          <strong>No lending transactions recorded yet</strong>
+          <p>Your first book checkout will appear here. <a href="/circulation/issue">Issue a book</a> to begin.</p>
+        </div>
+      </div>
+    <% } %>
   </section>
 </div>
+
+<script>
+  (function () {
+    const container = document.getElementById('deskChartBars');
+    if (!container) return;
+    const groups = Array.from(container.querySelectorAll('.desk-bar-group'));
+    if (!groups.length) return;
+
+    container.classList.add('js-tooltip-ready');
+    let pinnedBtn = null;
+
+    function activate(target) {
+      groups.forEach((btn) => {
+        const active = btn === target;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-expanded', active ? 'true' : 'false');
+      });
+    }
+
+    function dismissAll() {
+      pinnedBtn = null;
+      activate(null);
+      groups.forEach((btn) => {
+        if (document.activeElement === btn) {
+          btn.blur();
+        }
+      });
+    }
+
+    groups.forEach((btn, idx) => {
+      btn.addEventListener('mouseenter', () => {
+        activate(btn);
+      });
+
+      btn.addEventListener('focus', () => {
+        activate(btn);
+      });
+
+      btn.addEventListener('blur', () => {
+        if (pinnedBtn !== btn) {
+          btn.classList.remove('is-active');
+          btn.setAttribute('aria-expanded', 'false');
+        }
+      });
+
+      btn.addEventListener('pointerdown', () => {
+        pinnedBtn = btn;
+        activate(btn);
+      });
+
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        pinnedBtn = btn;
+        activate(btn);
+      });
+
+      btn.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          dismissAll();
+        } else if (e.key === 'ArrowRight' && idx < groups.length - 1) {
+          e.preventDefault();
+          pinnedBtn = null;
+          groups[idx + 1].focus();
+        } else if (e.key === 'ArrowLeft' && idx > 0) {
+          e.preventDefault();
+          pinnedBtn = null;
+          groups[idx - 1].focus();
+        }
+      });
+    });
+
+    container.addEventListener('mouseleave', () => {
+      if (pinnedBtn) {
+        activate(pinnedBtn);
+      } else if (groups.includes(document.activeElement)) {
+        activate(document.activeElement);
+      } else {
+        activate(null);
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        dismissAll();
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!container.contains(e.target)) {
+        pinnedBtn = null;
+        if (!groups.includes(document.activeElement)) {
+          activate(null);
+        }
+      }
+    });
+  })();
+</script>

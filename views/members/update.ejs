@@ -5,11 +5,14 @@
     const fmt = (d) => d
       ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
       : '—';
+    const safeBackUrl = typeof backUrl === 'string' && backUrl ? backUrl : '/members';
+    const safeBackQuery = typeof backQuery === 'string' && backQuery ? backQuery : '';
+    const detailHref = `/members/${member.member_id}${safeBackQuery ? '?' + safeBackQuery : ''}`;
   %>
 
   <!-- Back navigation -->
   <div class="workspace-back">
-    <a href="/members/<%= member.member_id %>" class="members-back-link">
+    <a href="<%= detailHref %>" class="members-back-link">
       <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>
       <span>Back to Member Details</span>
     </a>
@@ -17,17 +20,17 @@
 
   <!-- Heading -->
   <div class="workspace-heading workspace-heading-stack">
-    <h1 class="members-title h3 fw-bold mb-1">Edit member</h1>
+    <h1 class="members-title mb-1">Edit member</h1>
     <p class="members-subtitle mb-0 text-secondary">
-      Review and update member contact and membership information.
+      Update contact details, role tier, or account standing for <strong><%= member.name %></strong>.
     </p>
   </div>
 
   <!-- Update Form Card -->
-  <div class="card members-form-card border-0 shadow-sm rounded-4 overflow-hidden bg-white">
-    <div class="card-header bg-white border-bottom p-3 p-md-4 d-flex justify-content-between align-items-center">
+  <div class="card members-form-card overflow-hidden">
+    <div class="card-header p-3 p-md-4 d-flex justify-content-between align-items-center">
       <div>
-        <h2 class="h5 fw-bold mb-1 text-dark">Edit Member Record</h2>
+        <h2 class="h5 mb-1">Member Record</h2>
         <span class="text-secondary small font-monospace">Member ID: #<%= member.member_id %></span>
       </div>
       <div>
@@ -44,16 +47,18 @@
         action="/members/<%= member.member_id %>/update"
         method="POST"
         id="updateMemberForm"
-        data-confirm="Are you sure you want to save the updated information for <%= member.name %>?"
+        data-confirm="Save updated profile information for <%= member.name %>?"
         data-btn="Update Member"
         data-title="Update Member Profile"
         data-variant="success"
       >
-        <!-- Personal Information -->
-        <div class="members-form-section mb-4">
-          <div class="members-section-label text-uppercase text-secondary small fw-bold mb-3">Personal Details</div>
+        <% if (safeBackUrl !== '/members') { %>
+          <input type="hidden" name="returnTo" value="<%= safeBackUrl %>" />
+        <% } %>
 
-          <!-- Name -->
+        <div class="members-form-section mb-4">
+          <div class="members-section-label text-uppercase mb-3">Personal Details</div>
+
           <div class="mb-3">
             <label for="name" class="form-label fw-semibold">
               Full Name <span class="text-danger">*</span>
@@ -66,10 +71,9 @@
               value="<%= member.name %>"
               maxlength="50"
               required
-            >
+            />
           </div>
 
-          <!-- Email & Phone -->
           <div class="row g-3">
             <div class="col-12 col-md-6">
               <label for="email" class="form-label fw-semibold">
@@ -83,7 +87,7 @@
                 value="<%= member.email || '' %>"
                 maxlength="100"
                 required
-              >
+              />
             </div>
 
             <div class="col-12 col-md-6">
@@ -102,19 +106,18 @@
                 inputmode="numeric"
                 title="Enter exactly 10 numeric digits."
                 required
-              >
+              />
               <div class="form-text small text-secondary">
-                Exact 10 digits without country code.
+                10 digits without country code.
               </div>
             </div>
           </div>
         </div>
 
-        <hr class="my-4 text-muted opacity-25">
+        <hr class="my-4 text-muted opacity-25" />
 
-        <!-- Membership Type & Status -->
         <div class="members-form-section mb-4">
-          <div class="members-section-label text-uppercase text-secondary small fw-bold mb-3">Membership &amp; Status</div>
+          <div class="members-section-label text-uppercase mb-3">Membership &amp; Status</div>
 
           <div class="row g-3">
             <div class="col-12 col-md-6">
@@ -144,48 +147,37 @@
                 </option>
               </select>
               <div class="form-text small text-secondary">
-                Suspended members are blocked from borrowing books until reinstated.
+                Suspended members cannot check out books until reinstated.
               </div>
             </div>
           </div>
         </div>
 
-        <hr class="my-4 text-muted opacity-25">
+        <hr class="my-4 text-muted opacity-25" />
 
-        <!-- Record Information (Read Only) -->
         <div class="members-form-section mb-4">
-          <div class="members-section-label text-uppercase text-secondary small fw-bold mb-3">Account Metadata</div>
-
+          <div class="members-section-label text-uppercase mb-3">Account Metadata</div>
           <div class="row g-3">
             <div class="col-12 col-md-6">
-              <label class="form-label fw-semibold text-secondary">
-                Member ID
-              </label>
-              <div class="form-control bg-light font-monospace text-dark fw-bold" aria-readonly="true">
+              <span class="form-label fw-semibold text-secondary d-block">Member ID</span>
+              <div class="form-control bg-light font-monospace text-dark fw-bold d-flex align-items-center" aria-readonly="true">
                 #<%= member.member_id %>
               </div>
             </div>
-
             <div class="col-12 col-md-6">
-              <label class="form-label fw-semibold text-secondary">
-                Join Date
-              </label>
-              <div class="form-control bg-light font-monospace text-dark" aria-readonly="true">
+              <span class="form-label fw-semibold text-secondary d-block">Join Date</span>
+              <div class="form-control bg-light font-monospace text-dark d-flex align-items-center" aria-readonly="true">
                 <%= fmt(member.join_date) %>
-              </div>
-              <div class="form-text small text-secondary">
-                Recorded at time of registration.
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Form Actions -->
         <div class="d-flex flex-wrap justify-content-end align-items-center gap-2 pt-3 border-top">
-          <a href="/members/<%= member.member_id %>" class="members-btn-secondary px-4">Cancel</a>
-          <button type="submit" class="members-btn-primary">
-            <i class="bi bi-check2-circle members-btn-icon-gold me-1" aria-hidden="true"></i>
-            <span>Update Member</span>
+          <a href="<%= detailHref %>" class="members-btn-secondary px-4">Cancel</a>
+          <button type="submit" class="members-btn-primary" data-glass-host="tinted">
+            <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>
+            <span>Save Changes</span>
           </button>
         </div>
       </form>

@@ -1,26 +1,37 @@
 <% layout('/layout/boilerplate') %>
 
 <div class="members-page workspace-page">
-  <% const maxLoansFor = (type) => (type === 'faculty' ? 5 : 3); const
-  totalMembers = members.length; let activeMembersCount = 0; let studentsCount =
-  0; let facultyCount = 0; let suspendedCount = 0; members.forEach(m => { if
-  (m.status === 'active') activeMembersCount++; else suspendedCount++; if
-  (m.member_type === 'faculty') facultyCount++; else studentsCount++; }); %>
+  <%
+    const maxLoansFor = (type) => (type === 'faculty' ? 5 : 3);
+    const totalMembers = members.length;
+    let activeMembersCount = 0;
+    let studentsCount = 0;
+    let facultyCount = 0;
+    let suspendedCount = 0;
+
+    members.forEach((m) => {
+      if (m.status === 'active') activeMembersCount++;
+      else suspendedCount++;
+      if (m.member_type === 'faculty') facultyCount++;
+      else studentsCount++;
+    });
+
+    const initQ = typeof initialQuery === 'string' ? initialQuery : '';
+    const initType = typeof initialType === 'string' ? initialType : '';
+    const initStatus = typeof initialStatus === 'string' ? initialStatus : '';
+  %>
 
   <!-- Page Heading -->
   <div class="workspace-heading">
     <div>
-      <h1 class="members-title h3 fw-bold mb-1">Member directory</h1>
+      <h1 class="members-title mb-1">Member directory</h1>
       <p class="text-secondary mb-0">
-        Find a reader, check their loans, or update their membership.
+        Look up students and faculty, verify borrowing eligibility, and manage library memberships.
       </p>
     </div>
     <div class="d-flex align-items-center gap-2">
-      <a href="/members/new" class="members-btn-primary">
-        <i
-          class="bi bi-person-plus-fill members-btn-icon-gold me-1"
-          aria-hidden="true"
-        ></i>
+      <a href="/members/new" class="members-btn-primary" data-glass-host="tinted" data-preserve-members>
+        <i class="bi bi-person-plus-fill me-1" aria-hidden="true"></i>
         <span>Register member</span>
       </a>
     </div>
@@ -33,238 +44,245 @@
     { label: 'Suspended', value: suspendedCount, icon: 'person-dash', tone: 'clay' }
   ] }) %>
 
-  <!-- Search & Filter Controls -->
   <section class="directory-surface" aria-label="Member directory records">
-    <div class="workspace-filters">
-      <div class="row g-2 align-items-center">
-        <div class="col-12 col-md-5">
-          <div class="members-search-box">
+    <% if (members.length > 0) { %>
+      <div class="workspace-filters catalog-toolbar">
+        <div class="catalog-toolbar-top">
+          <div class="members-search-box catalog-search-grow">
             <i class="bi bi-search members-search-icon" aria-hidden="true"></i>
-            <label for="memberDirectorySearch" class="visually-hidden"
-              >Search members</label
-            >
+            <label for="memberDirectorySearch" class="visually-hidden">Search members</label>
             <input
               type="search"
               id="memberDirectorySearch"
               class="form-control form-control-sm members-search-input"
-              placeholder="Search name, email, phone, or ID"
-              aria-label="Search members"
+              placeholder="Search name, email, phone, or ID..."
+              value="<%= initQ %>"
+              autocomplete="off"
             />
           </div>
+
+          <div class="catalog-filter-controls">
+            <div>
+              <label for="memberTypeFilter" class="visually-hidden">Filter by member type</label>
+              <select id="memberTypeFilter" class="form-select form-select-sm" aria-label="Filter by member type">
+                <option value="">All member types</option>
+                <option value="student" <%= initType === 'student' ? 'selected' : '' %>>Students (max 3)</option>
+                <option value="faculty" <%= initType === 'faculty' ? 'selected' : '' %>>Faculty (max 5)</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="memberStatusFilter" class="visually-hidden">Filter by account status</label>
+              <select id="memberStatusFilter" class="form-select form-select-sm" aria-label="Filter by account status">
+                <option value="">All statuses</option>
+                <option value="active" <%= initStatus === 'active' ? 'selected' : '' %>>Active only</option>
+                <option value="suspended" <%= initStatus === 'suspended' ? 'selected' : '' %>>Suspended only</option>
+              </select>
+            </div>
+
+            <button type="button" id="resetMemberFiltersBtn" class="btn btn-outline-secondary btn-sm catalog-reset-btn">
+              <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>
+              <span>Reset</span>
+            </button>
+          </div>
         </div>
-        <div class="col-6 col-md-3">
-          <label for="memberTypeFilter" class="visually-hidden"
-            >Filter by type</label
-          >
-          <select
-            id="memberTypeFilter"
-            class="form-select form-select-sm"
-            aria-label="Filter by type"
-          >
-            <option value="">All member types</option>
-            <option value="student">Students</option>
-            <option value="faculty">Faculty</option>
-          </select>
-        </div>
-        <div class="col-6 col-md-2">
-          <label for="memberStatusFilter" class="visually-hidden"
-            >Filter by status</label
-          >
-          <select
-            id="memberStatusFilter"
-            class="form-select form-select-sm"
-            aria-label="Filter by status"
-          >
-            <option value="">All statuses</option>
-            <option value="active">Active Only</option>
-            <option value="suspended">Suspended Only</option>
-          </select>
-        </div>
-        <div class="col-12 col-md-2 text-md-end">
-          <button
-            type="button"
-            id="resetMemberFiltersBtn"
-            class="btn btn-outline-secondary btn-sm w-100"
-          >
-            <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>
-            Reset
-          </button>
+
+        <div class="catalog-status-bar">
+          <span class="catalog-result-summary" role="status" aria-live="polite" data-result-count>
+            <%= members.length %> <%= members.length === 1 ? 'member' : 'members' %> registered
+          </span>
         </div>
       </div>
-    </div>
 
-    <!-- Responsive Table -->
-    <div
-      class="table-responsive directory-table"
-      tabindex="0"
-      role="region"
-      aria-label="Registered members"
-    >
-      <table
-        class="table table-hover table-striped align-middle mb-0 members-table"
-        id="membersTable"
+      <div
+        id="membersTableWrap"
+        class="table-responsive directory-table"
+        tabindex="0"
+        role="region"
+        aria-label="Registered members"
       >
-        <caption class="visually-hidden">
-          Registered members
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">Member</th>
-            <th scope="col">Contact details</th>
-            <th scope="col">Loans</th>
-            <th scope="col">Status</th>
-            <th scope="col" class="text-center">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          <% if (members.length > 0) { %> <% members.forEach((member) => { %>
-          <%
+        <table class="table table-hover align-middle mb-0 members-table" id="membersTable">
+          <caption class="visually-hidden">Registered members</caption>
+          <thead>
+            <tr>
+              <th scope="col">Member</th>
+              <th scope="col">Type</th>
+              <th scope="col">Account status</th>
+              <th scope="col">Active loans</th>
+              <th scope="col">Contact</th>
+              <th scope="col" class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% members.forEach((member) => {
               const max = maxLoansFor(member.member_type);
               const active = Number(member.active_loans) || 0;
+              const unpaid = Number(member.unpaid_fines) || 0;
               const isActive = member.status === 'active';
+              const atLimit = active >= max;
+              const canBorrow = isActive && !atLimit;
+              const pct = Math.min(100, Math.round((active / max) * 100));
             %>
-          <tr
-            class="member-row"
-            data-name="<%= (member.name || '').toLowerCase() %>"
-            data-email="<%= (member.email || '').toLowerCase() %>"
-            data-phone="<%= (member.phone || '').toLowerCase() %>"
-            data-id="<%= member.member_id %>"
-            data-type="<%= member.member_type %>"
-            data-status="<%= member.status %>"
-          >
-            <td>
-              <a
-                href="/members/<%= member.member_id %>"
-                class="record-identity members-name-link"
+              <tr
+                class="member-row"
+                data-name="<%= (member.name || '').toLowerCase() %>"
+                data-email="<%= (member.email || '').toLowerCase() %>"
+                data-phone="<%= (member.phone || '').toLowerCase() %>"
+                data-id="<%= member.member_id %>"
+                data-type="<%= member.member_type %>"
+                data-status="<%= member.status %>"
               >
-                <span
-                  class="record-avatar tone-<%= member.member_id % 4 %>"
-                  aria-hidden="true"
-                  ><%= (member.name || '').trim().split(/\s+/).slice(0,
-                  2).map(part => part.charAt(0)).join('').toUpperCase() %></span
-                >
-                <span>
-                  <strong><%= member.name %></strong>
-                  <span class="record-note text-capitalize"
-                    ><%= member.member_type %> · #<%= member.member_id %></span
+                <td>
+                  <a
+                    href="/members/<%= member.member_id %>"
+                    class="record-identity members-name-link"
+                    data-preserve-members
                   >
-                </span>
-              </a>
-            </td>
-            <td data-label="Contact" class="record-contact">
-              <span><%= member.email || '—' %></span>
-              <span class="record-note"><%= member.phone || '—' %></span>
-            </td>
-            <td data-label="Loans" class="text-nowrap">
-              <span
-                class="font-monospace fw-semibold <%= active >= max ? 'text-warning-emphasis' : 'text-dark' %>"
-              >
-                <%= active %>
-              </span>
-              <span class="text-secondary small">/ <%= max %></span>
-            </td>
-            <td data-label="Status" class="text-nowrap">
-              <% if (isActive) { %>
-              <span class="circ-status-badge circ-status-active">Active</span>
-              <% } else { %>
-              <span class="circ-status-badge circ-status-overdue"
-                >Suspended</span
-              >
-              <% } %>
-            </td>
-            <td class="pe-3 text-end text-nowrap">
-              <div
-                class="d-inline-flex align-items-center justify-content-end gap-1"
-              >
-                <a
-                  href="/members/<%= member.member_id %>"
-                  class="members-action-btn members-action-view"
-                  title="View <%= member.name %> profile"
-                >
-                  <i class="bi bi-eye" aria-hidden="true"></i>
-                  <span>View</span>
-                </a>
-                <a
-                  href="/members/<%= member.member_id %>/update"
-                  class="members-action-btn members-action-edit"
-                  title="Edit <%= member.name %>"
-                >
-                  <i class="bi bi-pencil" aria-hidden="true"></i>
-                  <span>Edit</span>
-                </a>
-                <% if (active === 0) { %>
-                <form
-                  action="/members/<%= member.member_id %>/delete"
-                  method="POST"
-                  class="d-inline m-0 p-0"
-                  data-confirm="Are you sure you want to delete <%= member.name %>? This will permanently remove their member record."
-                  data-btn="Delete Member"
-                  data-title="Delete Member"
-                  data-variant="danger"
-                >
-                  <button
-                    type="submit"
-                    class="members-action-btn members-action-delete"
-                    title="Delete <%= member.name %>"
-                  >
-                    <i class="bi bi-trash3" aria-hidden="true"></i>
-                    <span class="visually-hidden">Delete</span>
-                  </button>
-                </form>
-                <% } else { %>
-                <button
-                  type="button"
-                  class="members-action-btn members-action-disabled"
-                  disabled
-                  title="Cannot delete: member has <%= active %> <%= active === 1 ? 'active loan' : 'active loans' %>"
-                >
-                  <i class="bi bi-lock" aria-hidden="true"></i>
-                  <span class="visually-hidden">Delete restricted</span>
-                </button>
-                <% } %>
-              </div>
-            </td>
-          </tr>
-          <% }) %>
-          <% } else { %>
-          <tr>
-            <td colspan="5" class="text-center py-5">
-              <i
-                class="bi bi-people fs-2 text-secondary mb-2 d-block"
-                aria-hidden="true"
-              ></i>
-              <h2 class="h5 fw-bold mb-1 text-dark">No members found</h2>
-              <p class="text-secondary small mb-3">
-                No members have been registered yet.
-              </p>
-              <a href="/members/new" class="btn btn-success btn-sm px-3">
-                <i class="bi bi-person-plus me-1" aria-hidden="true"></i>
-                Register First Member
-              </a>
-            </td>
-          </tr>
-          <% } %>
-          <tr id="membersSearchEmpty" class="d-none">
-            <td colspan="5" class="text-center py-5">
-              <i
-                class="bi bi-search fs-3 text-secondary mb-2 d-block"
-                aria-hidden="true"
-              ></i>
-              <h2 class="h6 fw-bold mb-1 text-dark">
-                No matching members found
-              </h2>
-              <p class="text-secondary small mb-0">
-                Try adjusting your search criteria or resetting filters.
-              </p>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <div class="directory-count" role="status" data-result-count>
-      <%= members.length %>
-      <%= members.length === 1 ? 'member' : 'members' %>
-    </div>
+                    <span class="record-avatar tone-<%= member.member_id % 4 %>" aria-hidden="true">
+                      <%= (member.name || 'M').trim().split(/\s+/).slice(0, 2).map((p) => p.charAt(0)).join('').toUpperCase() %>
+                    </span>
+                    <span>
+                      <strong><%= member.name %></strong>
+                      <span class="record-id">Member #<%= member.member_id %></span>
+                    </span>
+                  </a>
+                </td>
+
+                <td data-label="Member type">
+                  <span class="member-role-pill role-<%= member.member_type %>">
+                    <i class="bi bi-<%= member.member_type === 'faculty' ? 'briefcase' : 'mortarboard' %>" aria-hidden="true"></i>
+                    <span class="text-capitalize"><%= member.member_type %></span>
+                  </span>
+                </td>
+
+                <td data-label="Account status" class="text-nowrap">
+                  <% if (isActive) { %>
+                    <span class="circ-status-badge circ-status-active">Active</span>
+                  <% } else { %>
+                    <span class="circ-status-badge circ-status-overdue">Suspended</span>
+                  <% } %>
+                </td>
+
+                <td data-label="Active loans" class="text-nowrap">
+                  <div class="member-loan-cell">
+                    <div class="d-flex align-items-baseline gap-1">
+                      <span class="font-monospace fw-semibold <%= atLimit ? 'text-danger' : 'text-dark' %>">
+                        <%= active %>
+                      </span>
+                      <span class="text-secondary small">of <%= max %></span>
+                      <% if (atLimit) { %>
+                        <span class="member-limit-tag">At limit</span>
+                      <% } %>
+                    </div>
+                    <span class="member-loan-meter" aria-hidden="true">
+                      <span
+                        class="member-loan-fill <%= atLimit ? 'fill-clay' : active > 0 ? 'fill-sage' : '' %>"
+                        style="width: <%= pct %>%"
+                      ></span>
+                    </span>
+                    <% if (unpaid > 0) { %>
+                      <span class="member-due-tag">₹<%= unpaid %> unpaid fine</span>
+                    <% } %>
+                  </div>
+                </td>
+
+                <td data-label="Contact" class="record-contact">
+                  <span><%= member.email || '—' %></span>
+                  <span class="record-note font-monospace"><%= member.phone || '—' %></span>
+                </td>
+
+                <td data-label="Actions" class="text-end text-nowrap">
+                  <div class="d-inline-flex align-items-center justify-content-end gap-1 flex-wrap">
+                    <a
+                      href="/members/<%= member.member_id %>"
+                      class="members-action-btn members-action-view"
+                      data-preserve-members
+                      title="View <%= member.name %> profile"
+                    >
+                      <i class="bi bi-eye" aria-hidden="true"></i>
+                      <span>Details</span>
+                    </a>
+                    <% if (canBorrow) { %>
+                      <a
+                        href="/circulation/issue?member_id=<%= member.member_id %>"
+                        class="members-action-btn books-action-issue"
+                        title="Issue a book to <%= member.name %>"
+                      >
+                        <i class="bi bi-journal-plus" aria-hidden="true"></i>
+                        <span>Issue</span>
+                      </a>
+                    <% } %>
+                    <a
+                      href="/members/<%= member.member_id %>/update"
+                      class="members-action-btn members-action-edit"
+                      data-preserve-members
+                      title="Edit <%= member.name %>"
+                    >
+                      <i class="bi bi-pencil" aria-hidden="true"></i>
+                      <span>Edit</span>
+                    </a>
+                    <% if (active === 0) { %>
+                      <form
+                        action="/members/<%= member.member_id %>/delete"
+                        method="POST"
+                        class="d-inline m-0 p-0"
+                        data-confirm="Delete member record for <%= member.name %> permanently?"
+                        data-btn="Delete Member"
+                        data-title="Delete Member"
+                        data-variant="danger"
+                      >
+                        <button type="submit" class="members-action-btn members-action-delete" title="Delete <%= member.name %>">
+                          <i class="bi bi-trash3" aria-hidden="true"></i>
+                          <span class="visually-hidden">Delete <%= member.name %></span>
+                        </button>
+                      </form>
+                    <% } else { %>
+                      <button
+                        type="button"
+                        class="members-action-btn members-action-disabled"
+                        disabled
+                        title="Cannot delete while member holds <%= active %> active <%= active === 1 ? 'loan' : 'loans' %>"
+                      >
+                        <i class="bi bi-lock" aria-hidden="true"></i>
+                        <span class="visually-hidden">Delete restricted</span>
+                      </button>
+                    <% } %>
+                  </div>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+
+      <div id="membersSearchEmpty" class="workspace-empty-state d-none" role="status">
+        <span class="workspace-empty-icon" aria-hidden="true">
+          <i class="bi bi-search"></i>
+        </span>
+        <h2>No matching members found</h2>
+        <p>No library members match your search term or selected filters.</p>
+        <button type="button" id="emptyResetMembersBtn" class="members-btn-secondary btn-sm px-3">
+          <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>
+          <span>Clear search &amp; filters</span>
+        </button>
+      </div>
+
+      <div class="directory-count" data-footer-count>
+        <%= members.length %> <%= members.length === 1 ? 'member' : 'members' %> total
+      </div>
+    <% } else { %>
+      <div class="workspace-empty-state workspace-empty-catalog">
+        <span class="workspace-empty-icon" aria-hidden="true">
+          <i class="bi bi-people"></i>
+        </span>
+        <h2>No members registered yet</h2>
+        <p>Add students and faculty members to begin issuing books and tracking borrowing limits.</p>
+        <a href="/members/new" class="members-btn-primary" data-glass-host="tinted">
+          <i class="bi bi-person-plus-fill me-1" aria-hidden="true"></i>
+          <span>Register first member</span>
+        </a>
+      </div>
+    <% } %>
   </section>
 
   <script>
@@ -273,25 +291,63 @@
       const typeFilter = document.getElementById('memberTypeFilter');
       const statusFilter = document.getElementById('memberStatusFilter');
       const resetBtn = document.getElementById('resetMemberFiltersBtn');
-      const rows = Array.from(
-        document.querySelectorAll('#membersTable .member-row'),
-      );
-      const emptyRow = document.getElementById('membersSearchEmpty');
+      const emptyResetBtn = document.getElementById('emptyResetMembersBtn');
+      const tableWrap = document.getElementById('membersTableWrap');
+      const emptyBox = document.getElementById('membersSearchEmpty');
+      const resultCounts = document.querySelectorAll('[data-result-count], [data-footer-count]');
+      const rows = Array.from(document.querySelectorAll('#membersTable .member-row'));
+      const preservableLinks = Array.from(document.querySelectorAll('[data-preserve-members]'));
+      const totalCount = rows.length;
 
-      if (!searchInput || rows.length === 0) return;
+      if (!searchInput || totalCount === 0) return;
 
-      function debounce(fn, delay) {
-        let timer = null;
-        return function () {
-          clearTimeout(timer);
-          timer = setTimeout(() => fn.apply(this, arguments), delay);
-        };
+      preservableLinks.forEach((link) => {
+        const url = new URL(link.getAttribute('href'), window.location.origin);
+        url.searchParams.delete('returnTo');
+        link.dataset.baseHref = url.pathname + url.search;
+      });
+
+      function readUrlState() {
+        const params = new URLSearchParams(window.location.search);
+        if (params.has('q')) searchInput.value = params.get('q') || '';
+        if (params.has('type')) typeFilter.value = params.get('type') || '';
+        if (params.has('status')) statusFilter.value = params.get('status') || '';
+      }
+
+      function syncUrlAndLinks() {
+        const params = new URLSearchParams();
+        const q = searchInput.value.trim();
+        const type = typeFilter.value;
+        const status = statusFilter.value;
+
+        if (q) params.set('q', q);
+        if (type) params.set('type', type);
+        if (status) params.set('status', status);
+
+        const qs = params.toString();
+        const dirPath = '/members' + (qs ? '?' + qs : '');
+        window.history.replaceState(null, '', dirPath);
+
+        preservableLinks.forEach((link) => {
+          const base = link.dataset.baseHref || link.getAttribute('href');
+          if (qs) {
+            const sep = base.includes('?') ? '&' : '?';
+            link.setAttribute('href', base + sep + 'returnTo=' + encodeURIComponent(dirPath));
+          } else {
+            link.setAttribute('href', base);
+          }
+        });
+
+        if (resetBtn) {
+          resetBtn.classList.toggle('is-active-reset', Boolean(q || type || status));
+        }
       }
 
       function filterMembers() {
         const query = searchInput.value.trim().toLowerCase();
         const selectedType = typeFilter.value;
         const selectedStatus = statusFilter.value;
+        const isFiltered = Boolean(query || selectedType || selectedStatus);
         let visibleCount = 0;
 
         for (let i = 0; i < rows.length; i++) {
@@ -308,7 +364,8 @@
             name.includes(query) ||
             email.includes(query) ||
             phone.includes(query) ||
-            id.includes(query);
+            id === query ||
+            ('#' + id).includes(query);
           const matchesType = !selectedType || type === selectedType;
           const matchesStatus = !selectedStatus || status === selectedStatus;
 
@@ -317,26 +374,47 @@
           if (isVisible) visibleCount++;
         }
 
-        const resultCount = document.querySelector('[data-result-count]');
-        resultCount.textContent =
-          visibleCount + ' ' + (visibleCount === 1 ? 'member' : 'members');
-        if (emptyRow) {
-          emptyRow.classList.toggle('d-none', visibleCount > 0);
-        }
+        const hasMatches = visibleCount > 0;
+        if (tableWrap) tableWrap.classList.toggle('d-none', !hasMatches);
+        if (emptyBox) emptyBox.classList.toggle('d-none', hasMatches);
+
+        const label = isFiltered
+          ? `Showing ${visibleCount} of ${totalCount} ${totalCount === 1 ? 'member' : 'members'}`
+          : `${totalCount} ${totalCount === 1 ? 'member' : 'members'} registered`;
+        resultCounts.forEach((node) => {
+          node.textContent = label;
+        });
+
+        syncUrlAndLinks();
       }
 
-      searchInput.addEventListener('input', debounce(filterMembers, 180));
+      function resetFilters() {
+        searchInput.value = '';
+        typeFilter.value = '';
+        statusFilter.value = '';
+        filterMembers();
+        searchInput.focus();
+      }
+
+      searchInput.addEventListener('input', filterMembers);
+      searchInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          filterMembers();
+        }
+      });
       typeFilter.addEventListener('change', filterMembers);
       statusFilter.addEventListener('change', filterMembers);
+      if (resetBtn) resetBtn.addEventListener('click', resetFilters);
+      if (emptyResetBtn) emptyResetBtn.addEventListener('click', resetFilters);
 
-      if (resetBtn) {
-        resetBtn.addEventListener('click', function () {
-          searchInput.value = '';
-          typeFilter.value = '';
-          statusFilter.value = '';
-          filterMembers();
-        });
-      }
+      window.addEventListener('pageshow', () => {
+        readUrlState();
+        filterMembers();
+      });
+
+      readUrlState();
+      filterMembers();
     })();
   </script>
 </div>

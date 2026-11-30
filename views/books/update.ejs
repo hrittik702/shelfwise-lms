@@ -1,9 +1,15 @@
 <% layout('/layout/boilerplate') %>
 
 <div class="book-form-page workspace-page">
+  <%
+    const safeBackUrl = typeof backUrl === 'string' && backUrl ? backUrl : '/books';
+    const safeBackQuery = typeof backQuery === 'string' && backQuery ? backQuery : '';
+    const detailHref = `/books/${book.book_id}${safeBackQuery ? '?' + safeBackQuery : ''}`;
+  %>
+
   <!-- Back navigation -->
   <div class="workspace-back">
-    <a href="/books/<%= book.book_id %>" class="books-back-link">
+    <a href="<%= detailHref %>" class="books-back-link">
       <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>
       <span>Back to Book Details</span>
     </a>
@@ -11,22 +17,22 @@
 
   <!-- Heading -->
   <div class="workspace-heading workspace-heading-stack">
-    <h1 class="books-title h3 fw-bold mb-1">Edit book</h1>
+    <h1 class="books-title mb-1">Edit book</h1>
     <p class="books-subtitle mb-0 text-secondary">
-      Modify book information and manage its inventory details.
+      Modify bibliographic details and physical copy count for <strong><%= book.title %></strong>.
     </p>
   </div>
 
   <!-- Update Form Card -->
-  <div class="card books-form-card border-0 shadow-sm rounded-4 overflow-hidden bg-white">
-    <div class="card-header bg-white border-bottom p-3 p-md-4 d-flex justify-content-between align-items-center">
+  <div class="card books-form-card overflow-hidden">
+    <div class="card-header p-3 p-md-4 d-flex justify-content-between align-items-center">
       <div>
-        <h2 class="h5 fw-bold mb-1 text-dark">Edit Book Details</h2>
-        <span class="text-secondary small font-monospace">Book ID: #<%= book.book_id %></span>
+        <h2 class="h5 mb-1">Book Details</h2>
+        <span class="text-secondary small font-monospace">Catalog ID: #<%= book.book_id %></span>
       </div>
       <div>
-        <span class="badge rounded-pill text-bg-light border text-dark">
-          <%= book.available_copies %> of <%= book.total_copies %> Available
+        <span class="badge rounded-pill text-bg-light border">
+          <%= book.available_copies %> of <%= book.total_copies %> available
         </span>
       </div>
     </div>
@@ -41,11 +47,13 @@
         data-title="Update Book Details"
         data-variant="success"
       >
-        <!-- Section 1: Core Information -->
-        <div class="books-form-section mb-4">
-          <div class="books-section-label text-uppercase text-secondary small fw-bold mb-3">Core Information</div>
+        <% if (safeBackUrl !== '/books') { %>
+          <input type="hidden" name="returnTo" value="<%= safeBackUrl %>" />
+        <% } %>
 
-          <!-- Title -->
+        <div class="books-form-section mb-4">
+          <div class="books-section-label text-uppercase mb-3">Core Information</div>
+
           <div class="mb-3">
             <label for="title" class="form-label fw-semibold">
               Book Title <span class="text-danger">*</span>
@@ -58,10 +66,9 @@
               value="<%= book.title %>"
               maxlength="100"
               required
-            >
+            />
           </div>
 
-          <!-- Author and ISBN -->
           <div class="row g-3">
             <div class="col-12 col-md-6">
               <label for="author" class="form-label fw-semibold">
@@ -75,12 +82,12 @@
                 value="<%= book.author %>"
                 maxlength="50"
                 required
-              >
+              />
             </div>
 
             <div class="col-12 col-md-6">
               <label for="isbn" class="form-label fw-semibold">
-                ISBN <span class="text-danger">*</span>
+                ISBN-13 <span class="text-danger">*</span>
               </label>
               <input
                 type="text"
@@ -94,19 +101,18 @@
                 inputmode="numeric"
                 title="ISBN must contain exactly 13 numeric digits."
                 required
-              >
+              />
               <div class="form-text small text-secondary">
-                Exact 13 digits without hyphens.
+                13 numeric digits without hyphens.
               </div>
             </div>
           </div>
         </div>
 
-        <hr class="my-4 text-muted opacity-25">
+        <hr class="my-4 text-muted opacity-25" />
 
-        <!-- Section 2: Publication & Category -->
         <div class="books-form-section mb-4">
-          <div class="books-section-label text-uppercase text-secondary small fw-bold mb-3">Publication &amp; Category</div>
+          <div class="books-section-label text-uppercase mb-3">Publication &amp; Category</div>
 
           <div class="row g-3">
             <div class="col-12 col-md-6">
@@ -118,7 +124,7 @@
                 name="publisher"
                 value="<%= book.publisher || '' %>"
                 maxlength="50"
-              >
+              />
             </div>
 
             <div class="col-12 col-md-6">
@@ -134,7 +140,7 @@
                 min="1901"
                 max="2155"
                 required
-              >
+              />
             </div>
 
             <div class="col-12">
@@ -142,7 +148,7 @@
                 Category <span class="text-danger">*</span>
               </label>
               <select class="form-select" id="category_id" name="category_id" required>
-                <% categories.forEach(category => { %>
+                <% categories.forEach((category) => { %>
                   <option
                     value="<%= category.category_id %>"
                     <%= String(category.category_id) === String(book.category_id) ? 'selected' : '' %>
@@ -155,11 +161,10 @@
           </div>
         </div>
 
-        <hr class="my-4 text-muted opacity-25">
+        <hr class="my-4 text-muted opacity-25" />
 
-        <!-- Section 3: Inventory Management -->
         <div class="books-form-section mb-4">
-          <div class="books-section-label text-uppercase text-secondary small fw-bold mb-3">Inventory Details</div>
+          <div class="books-section-label text-uppercase mb-3">Inventory Details</div>
 
           <div class="row g-3">
             <div class="col-12 col-md-6">
@@ -172,35 +177,34 @@
                 id="total_copies"
                 name="total_copies"
                 value="<%= book.total_copies %>"
-                min="0"
+                min="<%= Math.max(0, Number(book.total_copies) - Number(book.available_copies)) %>"
                 step="1"
                 required
-              >
+              />
               <div class="form-text small text-secondary">
-                Cannot be lower than the number of copies currently issued to members.
+                Cannot be lower than copies currently checked out (<%= Math.max(0, Number(book.total_copies) - Number(book.available_copies)) %>).
               </div>
             </div>
 
             <div class="col-12 col-md-6">
-              <label class="form-label fw-semibold text-secondary">
+              <span class="form-label fw-semibold text-secondary d-block">
                 Currently Available for Loan
-              </label>
-              <div class="form-control bg-light font-monospace text-dark fw-bold" aria-readonly="true">
+              </span>
+              <div class="form-control bg-light font-monospace text-dark fw-bold d-flex align-items-center" aria-readonly="true">
                 <%= book.available_copies %> copies available
               </div>
               <div class="form-text small text-secondary">
-                Calculated dynamically from active circulation.
+                Calculated automatically from active loans.
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Form Actions -->
         <div class="d-flex flex-wrap justify-content-end align-items-center gap-2 pt-3 border-top">
-          <a href="/books/<%= book.book_id %>" class="books-btn-secondary px-4">Cancel</a>
-          <button type="submit" class="books-btn-primary">
-            <i class="bi bi-check2-circle books-btn-icon-gold me-1" aria-hidden="true"></i>
-            <span>Update Book</span>
+          <a href="<%= detailHref %>" class="books-btn-secondary px-4">Cancel</a>
+          <button type="submit" class="books-btn-primary" data-glass-host="tinted">
+            <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>
+            <span>Save Changes</span>
           </button>
         </div>
       </form>

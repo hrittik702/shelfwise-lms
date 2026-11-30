@@ -4,201 +4,438 @@
     const fmt = (d) => d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
     const FINE_PER_DAY = 2;
     const tab = typeof currentTab !== 'undefined' ? currentTab : 'active';
+    const initQ = typeof initialQuery === 'string' ? initialQuery : '';
   %>
 
-  <!-- Page heading -->
-  <div
-    class="workspace-heading"
-  >
+  <!-- Page Heading -->
+  <div class="workspace-heading">
     <div>
-      <h1 class="circ-title h3 fw-bold mb-1">Circulation</h1>
+      <h1 class="circ-title mb-1">Circulation desk</h1>
       <p class="text-secondary mb-0">
-        Track checkouts, review due dates, and record returns.
+        Check out books, scan returns, and monitor active and overdue loans.
       </p>
     </div>
     <div class="d-flex align-items-center gap-2">
-      <a href="/fine" class="btn btn-outline-secondary btn-sm px-3">
+      <a href="/fine" class="books-btn-secondary btn-sm px-3">
         <i class="bi bi-receipt me-1" aria-hidden="true"></i>
         <span>Fine ledger</span>
-      </a>
-      <a href="/circulation/issue" class="circ-btn-primary">
-        <i class="bi bi-plus-lg circ-btn-icon-gold me-1" aria-hidden="true"></i>
-        <span>Issue a book</span>
       </a>
     </div>
   </div>
 
+  <!-- Distinct Desk Entry Points: 1) Issue a Book & 2) Find a Loan to Return -->
+  <section class="circ-desk-actions" aria-label="Circulation desk workflows">
+    <div class="circ-entry-card circ-entry-checkout">
+      <div class="circ-entry-copy">
+        <span class="circ-entry-kicker">Checkout</span>
+        <h2>Issue a Book</h2>
+        <p>Start a new 14-day loan by selecting or scanning a catalog title and an eligible member.</p>
+      </div>
+      <a href="/circulation/issue" class="circ-btn-primary" data-glass-host="tinted">
+        <i class="bi bi-journal-plus me-1" aria-hidden="true"></i>
+        <span>Issue a Book</span>
+      </a>
+    </div>
+
+    <div class="circ-entry-card circ-entry-return">
+      <div class="circ-entry-copy">
+        <span class="circ-entry-kicker">Check-in &amp; Barcode Lookup</span>
+        <h2><label for="circLoanLookup">Find a Loan to Return</label></h2>
+        <p>Scan an ISBN barcode + Enter, or type a book title, ISBN, or member name/phone.</p>
+      </div>
+      <div class="circ-lookup-controls">
+        <div class="books-search-box flex-grow-1">
+          <i class="bi bi-upc-scan books-search-icon" aria-hidden="true"></i>
+          <input
+            type="search"
+            id="circLoanLookup"
+            class="form-control form-control-sm books-search-input"
+            placeholder="Scan ISBN + Enter, or search title / member..."
+            value="<%= initQ %>"
+            autocomplete="off"
+          />
+        </div>
+        <button type="button" id="circFindReturnBtn" class="books-btn-secondary btn-sm px-3">
+          <i class="bi bi-arrow-return-left me-1" aria-hidden="true"></i>
+          <span>Find Loan</span>
+        </button>
+        <button type="button" id="circClearLookupBtn" class="btn btn-outline-secondary btn-sm d-none">
+          Reset
+        </button>
+      </div>
+      <div id="circScannerFeedback" class="circ-scanner-feedback d-none" role="status" aria-live="polite"></div>
+    </div>
+  </section>
+
   <%- include('../includes/workspace-metrics', { items: [
-    { label: 'Active loans', value: activeCount, icon: 'book', tone: 'forest' },
+    { label: 'Active loans', value: activeCount, icon: 'journal-bookmark', tone: 'forest' },
     { label: 'Overdue loans', value: overdueCount, icon: 'clock-history', tone: 'clay' },
-    { label: 'Due today', value: dueTodayCount, icon: 'calendar-event', tone: 'gold' }
+    { label: 'Due today', value: dueTodayCount, icon: 'calendar-event', tone: 'gold' },
+    { label: 'Returned history', value: returnedCount, icon: 'box-arrow-in-down', tone: 'sage' }
   ] }) %>
 
-  <nav class="loan-tabs" aria-label="Filter circulation records">
-    <% [
-      { key: 'active', label: 'Active loans', count: activeCount },
-      { key: 'overdue', label: 'Overdue', count: overdueCount },
-      { key: 'returned', label: 'Returned', count: returnedCount },
-      { key: 'all', label: 'All transactions', count: allCount }
-    ].forEach(({ key, label, count }) => { %>
-      <a href="/circulation?tab=<%= key %>" <% if (tab === key) { %>aria-current="page"<% } %>>
-        <%= label %> <span><%= count %></span>
-      </a>
-    <% }) %>
-  </nav>
-
-  <!-- Responsive table -->
-  <div
-    class="table-responsive directory-table" tabindex="0" role="region" aria-label="Circulation records"
-  >
-    <table class="table table-hover table-striped align-middle mb-0 circ-table">
-      <caption class="visually-hidden">Circulation records</caption>
-      <thead>
-        <tr>
-          <th scope="col">Book Title</th>
-          <th scope="col">Member</th>
-          <th scope="col" class="text-center">Issued On</th>
-          <th scope="col" class="text-center">Loan / Return Status</th>
-          <th scope="col" class="text-center">Fine / Ledger</th>
-          <th scope="col">Issued By</th>
-          <th scope="col" class="text-end pe-3" style="width: 140px">Action</th>
-        </tr>
-      </thead>
-      <tbody>
-        <% if (issues.length > 0) { %>
-          <% issues.forEach((issue) => {
-            const isReturned = Boolean(issue.return_date);
-            const days = Number(issue.days_overdue) || 0;
-            const fine = days > 0 ? days * FINE_PER_DAY : 0;
-          %>
-          <tr class="loan-row">
-            <td class="fw-semibold">
-              <a
-                href="/books/<%= issue.book_id %>"
-                class="link-subtle"
-                title="<%= issue.book_title %>"
-              >
-                <%= issue.book_title %>
-              </a>
-              <span class="record-id">Loan #<%= issue.issue_id %></span>
-              <% if (issue.isbn) { %>
-                <div class="text-secondary small font-monospace">ISBN: <%= issue.isbn %></div>
-              <% } %>
-            </td>
-
-            <td data-label="Member">
-              <a href="/members/<%= issue.member_id %>" class="link-subtle fw-medium">
-                <%= issue.member_name %>
-              </a>
-              <span
-                class="badge rounded-pill text-bg-light border text-dark fw-normal text-capitalize ms-1"
-              >
-                <%= issue.member_type %>
-              </span>
-            </td>
-
-            <td data-label="Issued" class="text-center small text-nowrap">
-              <%= fmt(issue.issue_date) %>
-            </td>
-
-            <td data-label="Loan status" class="text-center text-nowrap">
-              <% if (isReturned) { %>
-                <span class="circ-status-badge circ-status-active" title="Returned on <%= fmt(issue.return_date) %>">
-                  <i class="bi bi-box-arrow-in-down me-1" aria-hidden="true"></i>Returned <%= fmt(issue.return_date) %>
-                </span>
-              <% } else if (days > 0) { %>
-                <span class="circ-status-badge circ-status-overdue" title="Due on <%= fmt(issue.due_date) %>">
-                  <i class="bi bi-clock-history me-1" aria-hidden="true"></i><%= days %>d overdue
-                </span>
-              <% } else if (days === 0) { %>
-                <span class="circ-status-badge circ-status-due-today">
-                  Due today
-                </span>
-              <% } else { %>
-                <span class="circ-status-badge circ-status-active" title="Due on <%= fmt(issue.due_date) %>">
-                  <%= Math.abs(days) %>d left
-                </span>
-              <% } %>
-            </td>
-
-            <td data-label="Fine" class="text-center text-nowrap">
-              <% if (issue.fine_amount) { %>
-                <% if (issue.fine_paid_status === 'paid') { %>
-                  <span class="badge text-bg-success-subtle text-success border border-success-subtle font-monospace" title="Settled on <%= fmt(issue.fine_paid_date) %>">
-                    <i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>₹<%= issue.fine_amount %> Paid
-                  </span>
-                <% } else { %>
-                  <span class="badge text-bg-danger-subtle text-danger border border-danger-subtle font-monospace" title="Unpaid library fine">
-                    <i class="bi bi-exclamation-circle-fill me-1" aria-hidden="true"></i>₹<%= issue.fine_amount %> Unpaid
-                  </span>
-                <% } %>
-              <% } else if (!isReturned && days > 0) { %>
-                <span class="text-danger fw-semibold font-monospace" title="Estimated accruing fine">
-                  ₹<%= fine %> (Est.)
-                </span>
-              <% } else { %>
-                <span class="text-secondary small font-monospace">—</span>
-              <% } %>
-            </td>
-
-            <td data-label="Issued by" class="small text-secondary"><%= issue.staff_name || 'Staff' %></td>
-
-            <td class="text-end pe-3 text-nowrap">
-              <% if (!isReturned) { %>
-                <a
-                  href="/circulation/<%= issue.issue_id %>/return"
-                  class="circ-return-btn text-decoration-none"
-                  aria-label="Review and return <%= issue.book_title %> borrowed by <%= issue.member_name %>"
-                >
-                  <i class="bi bi-arrow-return-left me-1" aria-hidden="true"></i>
-                  <span>Return</span>
-                </a>
-              <% } else if (issue.fine_paid_status === 'unpaid') { %>
-                <a
-                  href="/fine"
-                  class="btn btn-sm btn-outline-danger px-2 py-1"
-                  title="Collect fine for this returned book"
-                >
-                  <i class="bi bi-cash me-1" aria-hidden="true"></i>
-                  <span>Collect</span>
-                </a>
-              <% } else { %>
-                <span class="text-secondary small">
-                  <i class="bi bi-check2 text-success me-1" aria-hidden="true"></i>Closed
-                </span>
-              <% } %>
-            </td>
-          </tr>
-          <% }) %>
-        <% } else { %>
-          <tr>
-            <td colspan="7" class="text-center py-5">
-              <div class="circ-empty-icon mb-2">
-                <i
-                  class="bi bi-journal-check fs-2 text-secondary"
-                  aria-hidden="true"
-                ></i>
-              </div>
-              <h2 class="h5 fw-bold mb-1 text-dark">No transactions found</h2>
-              <p class="text-secondary small mb-3">
-                No circulation records match the current view criteria.
-              </p>
-              <a
-                href="/circulation/issue"
-                class="btn btn-outline-success btn-sm px-3"
-              >
-                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
-                Start a new transaction
-              </a>
-            </td>
-          </tr>
-        <% } %>
-      </tbody>
-    </table>
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <nav class="loan-tabs mb-0" aria-label="Filter circulation records">
+      <% [
+        { key: 'active', label: 'Active loans', count: activeCount },
+        { key: 'overdue', label: 'Overdue', count: overdueCount },
+        { key: 'due-today', label: 'Due today', count: dueTodayCount },
+        { key: 'returned', label: 'Returned', count: returnedCount },
+        { key: 'all', label: 'All transactions', count: allCount }
+      ].forEach(({ key, label, count }) => { %>
+        <a href="/circulation?tab=<%= key %>" <% if (tab === key) { %>aria-current="page"<% } %>>
+          <%= label %> <span><%= count %></span>
+        </a>
+      <% }) %>
+    </nav>
+    <span class="catalog-result-summary" role="status" aria-live="polite" data-circ-count>
+      <%= issues.length %> <%= issues.length === 1 ? 'transaction' : 'transactions' %>
+    </span>
   </div>
+
+  <!-- Circulation Table -->
+  <section class="directory-surface" aria-label="Circulation records">
+    <% if (issues.length > 0) { %>
+      <div
+        id="circTableWrap"
+        class="table-responsive directory-table"
+        tabindex="0"
+        role="region"
+        aria-label="Circulation records"
+      >
+        <table class="table table-hover align-middle mb-0 circ-table" id="circTable">
+          <caption class="visually-hidden">Circulation records</caption>
+          <thead>
+            <tr>
+              <th scope="col">Book Title</th>
+              <th scope="col">Member</th>
+              <th scope="col">Issued On</th>
+              <th scope="col">Loan / Return Status</th>
+              <th scope="col">Fine / Ledger</th>
+              <th scope="col">Staff</th>
+              <th scope="col" class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% issues.forEach((issue) => {
+              const isReturned = Boolean(issue.return_date);
+              const days = Number(issue.days_overdue) || 0;
+              const fine = days > 0 ? days * FINE_PER_DAY : 0;
+            %>
+              <tr
+                class="loan-row"
+                data-issue-id="<%= issue.issue_id %>"
+                data-isbn="<%= (issue.isbn || '').toLowerCase() %>"
+                data-book="<%= (issue.book_title || '').toLowerCase() %>"
+                data-author="<%= (issue.book_author || '').toLowerCase() %>"
+                data-member="<%= (issue.member_name || '').toLowerCase() %>"
+                data-phone="<%= (issue.member_phone || '').toLowerCase() %>"
+                data-email="<%= (issue.member_email || '').toLowerCase() %>"
+                data-returned="<%= isReturned ? 'true' : 'false' %>"
+                data-return-url="/circulation/<%= issue.issue_id %>/return"
+              >
+                <td class="fw-semibold">
+                  <a
+                    href="/books/<%= issue.book_id %>"
+                    class="link-subtle"
+                    title="<%= issue.book_title %>"
+                  >
+                    <%= issue.book_title %>
+                  </a>
+                  <span class="record-id">Loan #<%= issue.issue_id %><%= issue.isbn ? ' · ISBN ' + issue.isbn : '' %></span>
+                </td>
+
+                <td data-label="Member">
+                  <a href="/members/<%= issue.member_id %>" class="link-subtle fw-medium">
+                    <%= issue.member_name %>
+                  </a>
+                  <span class="badge rounded-pill text-bg-light border text-capitalize ms-1">
+                    <%= issue.member_type %>
+                  </span>
+                  <% if (issue.member_phone) { %>
+                    <span class="record-note font-monospace"><%= issue.member_phone %></span>
+                  <% } %>
+                </td>
+
+                <td data-label="Issued on" class="small text-nowrap font-monospace">
+                  <%= fmt(issue.issue_date) %>
+                  <span class="record-note">Due <%= fmt(issue.due_date) %></span>
+                </td>
+
+                <td data-label="Loan status" class="text-nowrap">
+                  <% if (isReturned) { %>
+                    <span class="circ-status-badge circ-status-active" title="Returned on <%= fmt(issue.return_date) %>">
+                      <i class="bi bi-box-arrow-in-down me-1" aria-hidden="true"></i>Returned <%= fmt(issue.return_date) %>
+                    </span>
+                  <% } else if (days > 0) { %>
+                    <span class="circ-status-badge circ-status-overdue" title="Due on <%= fmt(issue.due_date) %>">
+                      <i class="bi bi-clock-history me-1" aria-hidden="true"></i><%= days %>d overdue
+                    </span>
+                  <% } else if (days === 0) { %>
+                    <span class="circ-status-badge circ-status-due-today">
+                      <i class="bi bi-calendar-event me-1" aria-hidden="true"></i>Due today
+                    </span>
+                  <% } else { %>
+                    <span class="circ-status-badge circ-status-active" title="Due on <%= fmt(issue.due_date) %>">
+                      <%= Math.abs(days) %>d left
+                    </span>
+                  <% } %>
+                </td>
+
+                <td data-label="Fine" class="text-nowrap">
+                  <% if (issue.fine_amount) { %>
+                    <% if (issue.fine_paid_status === 'paid') { %>
+                      <span class="circ-status-badge circ-status-active font-monospace" title="Settled on <%= fmt(issue.fine_paid_date) %>">
+                        ₹<%= issue.fine_amount %> Paid
+                      </span>
+                    <% } else { %>
+                      <span class="circ-status-badge circ-status-overdue font-monospace" title="Unpaid library fine">
+                        ₹<%= issue.fine_amount %> Unpaid
+                      </span>
+                    <% } %>
+                  <% } else if (!isReturned && days > 0) { %>
+                    <span class="text-danger fw-semibold font-monospace" title="Estimated accruing fine">
+                      ₹<%= fine %> est.
+                    </span>
+                  <% } else { %>
+                    <span class="text-secondary small font-monospace">—</span>
+                  <% } %>
+                </td>
+
+                <td data-label="Staff" class="small text-secondary"><%= issue.staff_name || 'Staff' %></td>
+
+                <td data-label="Action" class="text-end text-nowrap">
+                  <% if (!isReturned) { %>
+                    <a
+                      href="/circulation/<%= issue.issue_id %>/return"
+                      class="circ-return-btn text-decoration-none"
+                      aria-label="Review and return <%= issue.book_title %> borrowed by <%= issue.member_name %>"
+                    >
+                      <i class="bi bi-arrow-return-left me-1" aria-hidden="true"></i>
+                      <span>Return</span>
+                    </a>
+                  <% } else if (issue.fine_paid_status === 'unpaid') { %>
+                    <a
+                      href="/fine?q=<%= encodeURIComponent(issue.member_name) %>&status=unpaid"
+                      class="fine-btn-collect text-decoration-none"
+                      title="Collect fine for this returned book"
+                    >
+                      <i class="bi bi-cash-stack me-1" aria-hidden="true"></i>
+                      <span>Collect</span>
+                    </a>
+                  <% } else { %>
+                    <span class="text-secondary small">
+                      <i class="bi bi-check2 text-success me-1" aria-hidden="true"></i>Closed
+                    </span>
+                  <% } %>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+
+      <div id="circSearchEmpty" class="workspace-empty-state d-none" role="status">
+        <span class="workspace-empty-icon" aria-hidden="true">
+          <i class="bi bi-search"></i>
+        </span>
+        <h2>No matching loans in this view</h2>
+        <p>No records in the <strong><%= tab %></strong> tab match your lookup.</p>
+        <div class="d-flex flex-wrap justify-content-center gap-2">
+          <button type="button" id="circEmptyResetBtn" class="books-btn-secondary btn-sm px-3">
+            <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>
+            <span>Clear lookup</span>
+          </button>
+          <% if (tab !== 'active' && tab !== 'all') { %>
+            <a id="circSearchActiveLink" href="/circulation?tab=active" class="circ-btn-primary btn-sm px-3" data-glass-host="tinted">
+              <span>Search active loans</span>
+            </a>
+          <% } %>
+        </div>
+      </div>
+    <% } else { %>
+      <div class="workspace-empty-state py-5">
+        <span class="workspace-empty-icon" aria-hidden="true">
+          <i class="bi bi-journal-check"></i>
+        </span>
+        <h2>No transactions in this view</h2>
+        <p>There are currently no circulation records under the <strong><%= tab %></strong> filter.</p>
+        <a href="/circulation/issue" class="circ-btn-primary" data-glass-host="tinted">
+          <i class="bi bi-journal-plus me-1" aria-hidden="true"></i>
+          <span>Issue a Book</span>
+        </a>
+      </div>
+    <% } %>
+  </section>
 
   <div class="small text-secondary mt-3">
-    Estimated fines are calculated at ₹2 per overdue day. The final fine is
-    recorded when the book is returned.
+    Overdue fines accrue at ₹2 per day past the 14-day due date and are recorded in the ledger upon return.
   </div>
+
+  <script>
+    (function () {
+      const lookupInput = document.getElementById('circLoanLookup');
+      const findBtn = document.getElementById('circFindReturnBtn');
+      const clearBtn = document.getElementById('circClearLookupBtn');
+      const emptyResetBtn = document.getElementById('circEmptyResetBtn');
+      const feedback = document.getElementById('circScannerFeedback');
+      const tableWrap = document.getElementById('circTableWrap');
+      const emptyBox = document.getElementById('circSearchEmpty');
+      const countLabel = document.querySelector('[data-circ-count]');
+      const searchActiveLink = document.getElementById('circSearchActiveLink');
+      const rows = Array.from(document.querySelectorAll('#circTable .loan-row'));
+      const totalCount = rows.length;
+      const currentTab = '<%= tab %>';
+
+      if (!lookupInput) return;
+
+      function normalizeCode(s) {
+        return (s || '').toLowerCase().replace(/[\s-]+/g, '');
+      }
+
+      function showFeedback(msg, tone) {
+        if (!feedback) return;
+        if (!msg) {
+          feedback.classList.add('d-none');
+          feedback.textContent = '';
+          return;
+        }
+        feedback.textContent = msg;
+        feedback.className = 'circ-scanner-feedback ' + (tone === 'alert' ? 'is-alert' : 'is-info');
+      }
+
+      function matchesRow(row, rawQuery) {
+        if (!rawQuery) return true;
+        const q = rawQuery.toLowerCase();
+        const qClean = normalizeCode(rawQuery);
+        const isbn = row.dataset.isbn || '';
+        const book = row.dataset.book || '';
+        const author = row.dataset.author || '';
+        const member = row.dataset.member || '';
+        const phone = row.dataset.phone || '';
+        const email = row.dataset.email || '';
+        const id = row.dataset.issueId || '';
+
+        return (
+          book.includes(q) ||
+          author.includes(q) ||
+          member.includes(q) ||
+          phone.includes(q) ||
+          email.includes(q) ||
+          (qClean && isbn.includes(qClean)) ||
+          id === q ||
+          ('#' + id) === q
+        );
+      }
+
+      function filterLoans() {
+        const raw = lookupInput.value.trim();
+        if (clearBtn) clearBtn.classList.toggle('d-none', !raw);
+
+        const params = new URLSearchParams(window.location.search);
+        if (raw) params.set('q', raw);
+        else params.delete('q');
+        const qs = params.toString();
+        window.history.replaceState(null, '', '/circulation' + (qs ? '?' + qs : ''));
+
+        if (searchActiveLink && raw) {
+          searchActiveLink.setAttribute('href', '/circulation?tab=active&q=' + encodeURIComponent(raw));
+        }
+
+        if (totalCount === 0) {
+          if (raw && currentTab !== 'active') {
+            showFeedback('No records in this tab. Switch to Active loans to check open borrowings.', 'alert');
+          } else {
+            showFeedback('');
+          }
+          return [];
+        }
+
+        const matchedRows = [];
+        rows.forEach((row) => {
+          const ok = matchesRow(row, raw);
+          row.classList.toggle('d-none', !ok);
+          row.classList.remove('loan-row-highlight');
+          if (ok) matchedRows.push(row);
+        });
+
+        const hasMatches = matchedRows.length > 0;
+        if (tableWrap) tableWrap.classList.toggle('d-none', !hasMatches);
+        if (emptyBox) emptyBox.classList.toggle('d-none', hasMatches);
+
+        if (countLabel) {
+          countLabel.textContent = raw
+            ? `Showing ${matchedRows.length} of ${totalCount} ${totalCount === 1 ? 'transaction' : 'transactions'}`
+            : `${totalCount} ${totalCount === 1 ? 'transaction' : 'transactions'}`;
+        }
+
+        if (!raw) showFeedback('');
+        return matchedRows;
+      }
+
+      function handleReturnScanOrSubmit() {
+        const raw = lookupInput.value.trim();
+        if (!raw) {
+          lookupInput.focus();
+          showFeedback('Enter or scan a book ISBN, title, or member name to locate an active loan.', 'info');
+          return;
+        }
+
+        if (totalCount === 0 && currentTab !== 'active') {
+          window.location.href = '/circulation?tab=active&q=' + encodeURIComponent(raw);
+          return;
+        }
+
+        const matched = filterLoans();
+        const qClean = normalizeCode(raw);
+
+        // Prefer exact ISBN matches on active (unreturned) loans when scanning a barcode
+        const exactIsbnActive = matched.filter(
+          (r) => r.dataset.returned === 'false' && r.dataset.isbn === qClean,
+        );
+        const activeMatches = exactIsbnActive.length > 0
+          ? exactIsbnActive
+          : matched.filter((r) => r.dataset.returned === 'false');
+
+        if (activeMatches.length === 1) {
+          const targetUrl = activeMatches[0].dataset.returnUrl;
+          if (targetUrl) {
+            window.location.href = targetUrl;
+            return;
+          }
+        } else if (activeMatches.length > 1) {
+          activeMatches.forEach((r) => r.classList.add('loan-row-highlight'));
+          showFeedback(
+            `${activeMatches.length} active loans match "${raw}". Select Return beside the borrower below.`,
+            'info',
+          );
+          const firstReturnBtn = activeMatches[0].querySelector('.circ-return-btn');
+          if (firstReturnBtn) firstReturnBtn.focus();
+        } else if (currentTab !== 'active' && currentTab !== 'all') {
+          window.location.href = '/circulation?tab=active&q=' + encodeURIComponent(raw);
+        } else {
+          showFeedback(`No active unreturned loan matches "${raw}".`, 'alert');
+        }
+      }
+
+      function clearLookup() {
+        lookupInput.value = '';
+        filterLoans();
+        lookupInput.focus();
+      }
+
+      lookupInput.addEventListener('input', filterLoans);
+      lookupInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleReturnScanOrSubmit();
+        }
+      });
+      if (findBtn) findBtn.addEventListener('click', handleReturnScanOrSubmit);
+      if (clearBtn) clearBtn.addEventListener('click', clearLookup);
+      if (emptyResetBtn) emptyResetBtn.addEventListener('click', clearLookup);
+
+      filterLoans();
+    })();
+  </script>
 </div>

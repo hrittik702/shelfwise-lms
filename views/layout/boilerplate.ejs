@@ -1,20 +1,63 @@
 <%
   const signedIn = typeof currUser !== 'undefined' && Boolean(currUser);
   const pagePath = typeof requestPath === 'string' ? requestPath : '/';
-  const sectionNames = { books: 'Book catalog', members: 'Members', circulation: 'Circulation', fine: 'Fines', fines: 'Fines', staff: 'Staff accounts' };
+  const sectionNames = {
+    books: 'Book Catalog',
+    members: 'Members',
+    circulation: 'Circulation',
+    fine: 'Fines',
+    fines: 'Fines',
+    staff: 'Staff Accounts',
+  };
   const [, section, item, action] = pagePath.split('/');
   const sectionLabel = sectionNames[section] || 'Overview';
-  const detailLabel = section === 'staff' ? (item === 'signup' ? 'Register staff' : 'Sign in')
-    : ({ issue: 'Issue a book', new: section === 'books' ? 'Add a book' : 'Register a member', update: 'Edit record', return: 'Return a book' })[action || item]
-      || (item ? 'Record details' : '');
-  const dateLabel = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date());
+  const sectionHref = typeof backUrl === 'string' && backUrl
+    ? backUrl
+    : (section === 'fines' ? '/fine' : `/${section}`);
+
+  let recordName = '';
+  if (section === 'books' && typeof book !== 'undefined' && book && book.title) {
+    recordName = book.title;
+  } else if (section === 'members' && typeof member !== 'undefined' && member && member.name) {
+    recordName = member.name;
+  } else if (section === 'circulation' && typeof issue !== 'undefined' && issue && issue.issue_id) {
+    recordName = `Loan #${issue.issue_id}`;
+  }
+
+  let detailLabel = '';
+  if (section === 'staff') {
+    detailLabel = item === 'signup' ? 'Register Staff' : 'Sign In';
+  } else if (item === 'issue') {
+    detailLabel = 'Issue a Book';
+  } else if (item === 'new') {
+    detailLabel = section === 'books' ? 'Add a Book' : 'Register a Member';
+  } else if (action === 'update') {
+    detailLabel = 'Edit Record';
+  } else if (action === 'return') {
+    detailLabel = recordName ? `Return ${recordName}` : 'Return a Book';
+  } else if (item) {
+    detailLabel = recordName || 'Record Details';
+  }
+
+  const staffName = signedIn ? (currUser.name || 'Staff').trim() : '';
+  const staffInitials = staffName
+    ? staffName.split(/\s+/).slice(0, 2).map((w) => Array.from(w)[0]).join('')
+    : '';
+
+  const dateLabel = new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Kolkata',
+  }).format(new Date());
 %>
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#183c32" />
+    <meta name="theme-color" content="#17372b" />
     <title><%= detailLabel || sectionLabel %> · ShelfWise</title>
     <link rel="icon" href="/assets/logo.png" type="image/png" />
     <link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css" />
@@ -22,26 +65,81 @@
     <link rel="stylesheet" href="/css/style.css" />
     <link rel="stylesheet" href="/css/shell.css" />
     <% if (signedIn && pagePath === '/') { %><link rel="stylesheet" href="/css/dashboard.css" /><% } %>
-    <% if (signedIn && ['books','members','circulation','fine','fines'].includes(section)) { %><link rel="stylesheet" href="/css/workspace.css" /><% } %>
+    <% if (signedIn && ['books', 'members', 'circulation', 'fine', 'fines'].includes(section)) { %><link rel="stylesheet" href="/css/workspace.css" /><% } %>
+    <link rel="stylesheet" href="/css/glass.css" />
   </head>
   <body class="<%= signedIn ? 'sw-work' : 'sw-public' %>">
-    <a class="sw-skip" href="#main">Skip to content</a>
+    <a class="sw-skip" href="#main">Skip to main content</a>
     <% if (signedIn) { %>
-      <%- include('../includes/nav', {pagePath}) %>
+      <%- include('../includes/nav', { pagePath }) %>
     <% } %>
     <div class="sw-frame">
       <header class="sw-topbar">
         <% if (signedIn) { %>
-          <button type="button" class="sw-menu-toggle" aria-controls="workspace-sidebar" aria-expanded="false" aria-label="Open navigation"><i class="bi bi-list" aria-hidden="true"></i></button>
+          <button
+            type="button"
+            class="sw-menu-toggle"
+            aria-controls="workspace-sidebar"
+            aria-expanded="false"
+            aria-label="Open navigation"
+          >
+            <i class="bi bi-list" aria-hidden="true"></i>
+          </button>
           <nav class="sw-breadcrumb" aria-label="Breadcrumb">
-            <a href="/">Workspace</a><i class="bi bi-chevron-right" aria-hidden="true"></i>
-            <% if (detailLabel && ['books','members','circulation'].includes(section)) { %><a href="/<%= section %>"><%= sectionLabel %></a><i class="bi bi-chevron-right" aria-hidden="true"></i><% } %>
-            <strong aria-current="page"><%= detailLabel || sectionLabel %></strong>
+            <ol>
+              <% if (pagePath === '/') { %>
+                <li><span>Workspace</span><i class="bi bi-chevron-right" aria-hidden="true"></i></li>
+                <li><strong aria-current="page">Overview</strong></li>
+              <% } else { %>
+                <li><a href="/">Overview</a><i class="bi bi-chevron-right" aria-hidden="true"></i></li>
+                <% if (detailLabel && ['books', 'members', 'circulation', 'fine', 'fines'].includes(section)) { %>
+                  <li><a href="<%= sectionHref %>"><%= sectionLabel %></a><i class="bi bi-chevron-right" aria-hidden="true"></i></li>
+                  <% if (action === 'update' && recordName && item) { %>
+                    <li><a href="/<%= section %>/<%= item %><%= typeof backQuery === 'string' && backQuery ? '?' + backQuery : '' %>"><%= recordName %></a><i class="bi bi-chevron-right" aria-hidden="true"></i></li>
+                  <% } %>
+                <% } %>
+                <li><strong aria-current="page"><%= detailLabel || sectionLabel %></strong></li>
+              <% } %>
+            </ol>
           </nav>
+          <div class="sw-topbar-right">
+            <div class="sw-date">
+              <i class="bi bi-calendar3" aria-hidden="true"></i>
+              <span><%= dateLabel %></span>
+            </div>
+            <div class="sw-topbar-account">
+              <span class="sw-topbar-staff-chip" title="Signed in as <%= staffName %>">
+                <span class="sw-avatar-sm" aria-hidden="true"><%= staffInitials %></span>
+                <span class="sw-topbar-staff-name"><%= staffName %></span>
+              </span>
+              <form
+                action="/staff/logout"
+                method="get"
+                class="m-0"
+                data-confirm="Sign out of your ShelfWise staff session?"
+                data-btn="Sign out"
+                data-title="Sign out"
+                data-variant="danger"
+              >
+                <button type="submit" class="sw-topbar-signout" aria-label="Sign out">
+                  <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                  <span>Sign out</span>
+                </button>
+              </form>
+            </div>
+          </div>
         <% } else { %>
-          <div class="sw-public-brand"><%- include('../includes/brand') %><span class="sw-brand-descriptor">Library management</span></div>
+          <div class="sw-public-brand">
+            <%- include('../includes/brand') %>
+            <span class="sw-brand-descriptor">College Library Workspace</span>
+          </div>
+          <div class="sw-topbar-right">
+            <div class="sw-date">
+              <i class="bi bi-calendar3" aria-hidden="true"></i>
+              <span><%= dateLabel %></span>
+            </div>
+          </div>
         <% } %>
-        <div class="sw-date"><i class="bi bi-calendar3" aria-hidden="true"></i><%= dateLabel %></div>
       </header>
       <%- include('../components/flash') %>
       <main id="main" tabindex="-1"><%- body %></main>
@@ -50,5 +148,6 @@
     <%- include('../includes/confirm-modal') %>
     <script src="/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
     <script src="/js/shell.js"></script>
+    <script defer src="/js/liquid-glass.js"></script>
   </body>
 </html>

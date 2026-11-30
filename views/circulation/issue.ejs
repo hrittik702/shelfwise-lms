@@ -1,7 +1,6 @@
 <% layout('/layout/boilerplate') %>
 
 <div class="issue-page workspace-page">
-
   <%
     const fmt = (d) => d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
     const today = new Date();
@@ -12,14 +11,16 @@
     const preMember = String(typeof selectedMemberId !== 'undefined' && selectedMemberId ? selectedMemberId : '');
     const preBook = String(typeof selectedBookId !== 'undefined' && selectedBookId ? selectedBookId : '');
     const staffName = (typeof currUser !== 'undefined' && currUser) ? (currUser.name || 'Library Staff') : '—';
+    const errors = (typeof fieldErrors !== 'undefined' && fieldErrors) ? fieldErrors : {};
+    const receipt = (typeof lastIssued !== 'undefined' && lastIssued) ? lastIssued : null;
 
-    const eligibleMembersCount = (members || []).filter(m => {
+    const eligibleMembersCount = (members || []).filter((m) => {
       const max = maxLoansFor(m.member_type);
       const active = Number(m.active_loans) || 0;
       return m.status === 'active' && active < max;
     }).length;
 
-    const availableBooksCount = (books || []).filter(b => (Number(b.available_copies) || 0) > 0).length;
+    const availableBooksCount = (books || []).filter((b) => (Number(b.available_copies) || 0) > 0).length;
   %>
 
   <!-- Back navigation -->
@@ -31,106 +32,270 @@
   </div>
 
   <!-- Heading -->
-  <div class="workspace-heading workspace-heading-stack">
-    <h1 class="issue-title h3 fw-bold mb-1">Issue a book</h1>
-    <p class="issue-subtitle mb-0">Choose a member and a title to open a 14-day loan.</p>
+  <div class="workspace-heading">
+    <div>
+      <h1 class="issue-title mb-1">Issue a book</h1>
+      <p class="issue-subtitle mb-0 text-secondary">
+        Scan a 13-digit ISBN or select a catalog title and member to open a 14-day loan.
+      </p>
+    </div>
   </div>
 
-  <% if (members.length === 0 || books.length === 0) { %>
-    <div class="alert alert-warning border-0 rounded-4 shadow-sm p-4 d-flex align-items-center gap-3">
-      <i class="bi bi-exclamation-triangle-fill text-warning fs-3 flex-shrink-0" aria-hidden="true"></i>
-      <div>
-        <% if (members.length === 0) { %>
-          <div class="fw-bold mb-1">No members are registered yet</div>
-          <div class="text-secondary small">Please <a href="/members/new" class="alert-link">register a member</a> before issuing books.</div>
-        <% } else { %>
-          <div class="fw-bold mb-1">No books in catalog yet</div>
-          <div class="text-secondary small">Please <a href="/books/new" class="alert-link">add a book</a> before creating loans.</div>
-        <% } %>
+  <!-- Compact Confirmation Receipt After Successful Checkout -->
+  <% if (receipt) { %>
+    <section class="checkout-receipt mb-4" id="checkoutSuccessReceipt" role="status" aria-live="polite">
+      <div class="checkout-receipt-icon" aria-hidden="true">
+        <i class="bi bi-check-circle-fill"></i>
       </div>
+      <div class="checkout-receipt-body">
+        <div class="checkout-receipt-kicker">Checkout Confirmed · Loan #<%= receipt.issueId %></div>
+        <div class="checkout-receipt-grid">
+          <div>
+            <span class="receipt-label">Book</span>
+            <a href="/books/<%= receipt.bookId %>" class="receipt-val"><%= receipt.bookTitle %></a>
+            <span class="receipt-sub font-monospace">ISBN <%= receipt.isbn %></span>
+          </div>
+          <div>
+            <span class="receipt-label">Member</span>
+            <a href="/members/<%= receipt.memberId %>" class="receipt-val"><%= receipt.memberName %></a>
+            <span class="receipt-sub text-capitalize"><%= receipt.memberType %></span>
+          </div>
+          <div>
+            <span class="receipt-label">Due Date (14 days)</span>
+            <strong class="receipt-val font-monospace"><%= receipt.dueDate || fmt(due) %></strong>
+            <span class="receipt-sub">₹2/day if overdue</span>
+          </div>
+        </div>
+      </div>
+      <div class="checkout-receipt-actions">
+        <button type="button" id="startAnotherCheckoutBtn" class="circ-btn-primary btn-sm" data-glass-host="tinted">
+          <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
+          <span>Start another checkout</span>
+        </button>
+        <a href="/circulation" class="books-btn-secondary btn-sm">
+          <span>View active loans</span>
+        </a>
+      </div>
+    </section>
+  <% } %>
+
+  <% if (members.length === 0 || books.length === 0) { %>
+    <div class="workspace-empty-state py-5">
+      <span class="workspace-empty-icon" aria-hidden="true">
+        <i class="bi bi-exclamation-triangle"></i>
+      </span>
+      <% if (members.length === 0) { %>
+        <h2>No members registered yet</h2>
+        <p>Register at least one student or faculty member before issuing books.</p>
+        <a href="/members/new" class="members-btn-primary" data-glass-host="tinted">Register a member</a>
+      <% } else { %>
+        <h2>No books in catalog yet</h2>
+        <p>Add a title to the library catalog before creating loans.</p>
+        <a href="/books/new" class="books-btn-primary" data-glass-host="tinted">Add a book</a>
+      <% } %>
     </div>
   <% } else { %>
 
-  <form action="/circulation/issue" method="POST" id="issueForm">
-    <div class="row g-4">
-
-      <!-- LEFT: selection panel -->
-      <div class="col-12 col-lg-8 issue-selection-panel">
-
-        <!-- Step 1: Member -->
-        <div class="card issue-selection-card overflow-hidden mb-4">
-          <div class="card-header issue-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <div class="d-flex align-items-center gap-2">
-              <span class="issue-step-badge" aria-hidden="true">1</span>
-              <h2 class="h6 fw-bold mb-0 text-dark">Select Member</h2>
-              <span class="issue-header-count ms-1">(<%= eligibleMembersCount %> of <%= members.length %> eligible)</span>
+    <form action="/circulation/issue" method="POST" id="issueForm" novalidate>
+      <!-- Side-by-Side Selection Columns on Desktop, Stacked on Mobile -->
+      <div class="checkout-pickers-grid mb-4">
+        <!-- COLUMN 1: BOOK SELECTION & BARCODE SCANNER -->
+        <section class="card issue-selection-card overflow-hidden" aria-labelledby="select-book-heading">
+          <div class="card-header issue-card-header p-3">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+              <div class="d-flex align-items-center gap-2">
+                <span class="issue-step-badge" aria-hidden="true">1</span>
+                <h2 class="h5 mb-0" id="select-book-heading">Select Book</h2>
+              </div>
+              <span class="issue-header-count small text-secondary">
+                <%= availableBooksCount %> of <%= books.length %> available
+              </span>
             </div>
-            <div class="issue-search-box">
-              <i class="bi bi-search issue-search-icon" aria-hidden="true"></i>
-              <label for="memberSearch" class="visually-hidden">Search members</label>
-              <input type="search" id="memberSearch" class="form-control form-control-sm issue-search-input"
-                     placeholder="Search name or type..." aria-label="Search members">
+
+            <div class="books-search-box w-100">
+              <i class="bi bi-upc-scan books-search-icon" aria-hidden="true"></i>
+              <label for="bookSearch" class="visually-hidden">Search book by title, author, or scan ISBN</label>
+              <input
+                type="search"
+                id="bookSearch"
+                class="form-control form-control-sm books-search-input"
+                placeholder="Scan 13-digit ISBN + Enter, or search title / author..."
+                autocomplete="off"
+                aria-describedby="bookFieldError"
+              />
             </div>
+
+            <!-- Inline Validation Message Beside Book Field -->
+            <div
+              id="bookFieldError"
+              class="checkout-field-error <%= errors.book ? '' : 'd-none' %>"
+              role="alert"
+            ><%= errors.book || '' %></div>
+            <div id="bookScanNotice" class="checkout-scan-notice d-none" role="status" aria-live="polite"></div>
           </div>
 
-          <% if (eligibleMembersCount === 0) { %>
+          <% if (availableBooksCount === 0) { %>
             <div class="issue-ineligible-banner p-3 d-flex align-items-start gap-2">
-              <i class="bi bi-person-x-fill text-warning flex-shrink-0 fs-5 mt-1" aria-hidden="true"></i>
-              <div>
-                <div class="fw-bold small">No eligible members available</div>
-                <div class="small">All registered members are currently suspended or have reached their borrowing limits.</div>
+              <i class="bi bi-journal-x text-danger flex-shrink-0 mt-1" aria-hidden="true"></i>
+              <div class="small">
+                <strong>No books currently in stock.</strong> Every catalog copy is checked out.
               </div>
             </div>
           <% } %>
 
-          <div class="list-group list-group-flush issue-list-scroll" id="memberList">
+          <div class="list-group list-group-flush issue-list-scroll" id="bookList" role="radiogroup" aria-labelledby="select-book-heading">
+            <% books.forEach((b) => {
+              const available = Number(b.available_copies) || 0;
+              const total = Number(b.total_copies) || 0;
+              const out = available <= 0;
+              const isLow = !out && (available === 1 || (total > 0 && available / total <= 0.25));
+              const isPreselected = preBook === String(b.book_id) && !out;
+              const isErroredTarget = preBook === String(b.book_id) && out;
+            %>
+              <label
+                class="list-group-item issue-row sw-row d-flex align-items-center justify-content-between <%= out ? 'is-blocked' : '' %> <%= isPreselected ? 'issue-row-selected' : '' %> <%= isErroredTarget ? 'issue-row-errored' : '' %>"
+                data-search="<%= ((b.title || '') + ' ' + (b.author || '') + ' ' + (b.isbn || '')).toLowerCase() %>"
+                data-isbn="<%= (b.isbn || '').toLowerCase() %>"
+                data-title="<%= b.title %>"
+                data-out="<%= out ? 'true' : 'false' %>"
+                data-total="<%= total %>"
+              >
+                <div class="d-flex align-items-start gap-2 min-w-0 flex-grow-1 me-2">
+                  <input
+                    class="form-check-input mt-1 flex-shrink-0 issue-radio"
+                    type="radio"
+                    name="book_id"
+                    value="<%= b.book_id %>"
+                    data-title="<%= b.title %>"
+                    data-author="<%= b.author || '' %>"
+                    data-isbn="<%= b.isbn %>"
+                    data-category="<%= b.category_name || 'General' %>"
+                    data-available="<%= available %>"
+                    data-total="<%= total %>"
+                    <%= isPreselected ? 'checked' : '' %>
+                    <%= out ? 'disabled' : '' %>
+                  />
+                  <div class="min-w-0">
+                    <div class="fw-semibold text-dark issue-item-name"><%= b.title %></div>
+                    <div class="small text-secondary">
+                      <%= b.author %><% if (b.isbn) { %> &middot; <span class="font-monospace">ISBN <%= b.isbn %></span><% } %>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="d-flex flex-column align-items-end flex-shrink-0 text-end">
+                  <% if (out) { %>
+                    <span class="circ-status-badge circ-status-overdue">0 available</span>
+                  <% } else if (isLow) { %>
+                    <span class="circ-status-badge circ-status-due-today"><%= available %> / <%= total %> left</span>
+                  <% } else { %>
+                    <span class="circ-status-badge circ-status-active"><%= available %> / <%= total %> avail.</span>
+                  <% } %>
+                </div>
+              </label>
+            <% }) %>
+            <div class="list-group-item text-center text-secondary small py-4 d-none" id="bookEmpty">
+              No catalog titles match your search.
+            </div>
+          </div>
+        </section>
+
+        <!-- COLUMN 2: MEMBER SELECTION -->
+        <section class="card issue-selection-card overflow-hidden" aria-labelledby="select-member-heading">
+          <div class="card-header issue-card-header p-3">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+              <div class="d-flex align-items-center gap-2">
+                <span class="issue-step-badge" aria-hidden="true">2</span>
+                <h2 class="h5 mb-0" id="select-member-heading">Select Member</h2>
+              </div>
+              <span class="issue-header-count small text-secondary">
+                <%= eligibleMembersCount %> of <%= members.length %> eligible
+              </span>
+            </div>
+
+            <div class="books-search-box w-100">
+              <i class="bi bi-search books-search-icon" aria-hidden="true"></i>
+              <label for="memberSearch" class="visually-hidden">Search member by name, email, phone, or ID</label>
+              <input
+                type="search"
+                id="memberSearch"
+                class="form-control form-control-sm books-search-input"
+                placeholder="Search member name, phone, email, or role..."
+                autocomplete="off"
+                aria-describedby="memberFieldError"
+              />
+            </div>
+
+            <!-- Inline Validation Message Beside Member Field -->
+            <div
+              id="memberFieldError"
+              class="checkout-field-error <%= errors.member ? '' : 'd-none' %>"
+              role="alert"
+            ><%= errors.member || '' %></div>
+          </div>
+
+          <% if (eligibleMembersCount === 0) { %>
+            <div class="issue-ineligible-banner p-3 d-flex align-items-start gap-2">
+              <i class="bi bi-person-x-fill text-danger flex-shrink-0 mt-1" aria-hidden="true"></i>
+              <div class="small">
+                <strong>No eligible members available.</strong> All members are suspended or at their loan limit.
+              </div>
+            </div>
+          <% } %>
+
+          <div class="list-group list-group-flush issue-list-scroll" id="memberList" role="radiogroup" aria-labelledby="select-member-heading">
             <% members.forEach((m) => {
               const max = maxLoansFor(m.member_type);
               const active = Number(m.active_loans) || 0;
               const suspended = m.status !== 'active';
               const atLimit = active >= max;
               const blocked = suspended || atLimit;
-              const pct = Math.min(100, Math.round((active / max) * 100));
               const isPreselected = preMember === String(m.member_id) && !blocked;
+              const isErroredTarget = preMember === String(m.member_id) && blocked;
             %>
-              <label class="list-group-item issue-row sw-row d-flex align-items-center justify-content-between <%= blocked ? 'is-blocked' : '' %> <%= isPreselected ? 'issue-row-selected bg-success-subtle' : '' %>"
-                     data-search="<%= (m.name + ' ' + m.member_type).toLowerCase() %>">
-                <!-- Left: radio and member details (single horizontal level) -->
-                <div class="d-flex align-items-center gap-2 min-w-0 flex-grow-1 me-3">
-                  <input class="form-check-input mt-0 flex-shrink-0 issue-radio" type="radio" name="member_id"
-                         value="<%= m.member_id %>"
-                         data-name="<%= m.name %>"
-                         data-type="<%= m.member_type %>"
-                         data-active="<%= active %>"
-                         data-max="<%= max %>"
-                         <%= isPreselected ? 'checked' : '' %>
-                         <%= blocked ? 'disabled' : '' %> required>
-                  <span class="fw-semibold text-dark issue-item-name text-truncate" title="<%= m.name %>"><%= m.name %></span>
-                  <span class="issue-type-badge text-capitalize flex-shrink-0"><%= m.member_type %></span>
+              <label
+                class="list-group-item issue-row sw-row d-flex align-items-center justify-content-between <%= blocked ? 'is-blocked' : '' %> <%= isPreselected ? 'issue-row-selected' : '' %> <%= isErroredTarget ? 'issue-row-errored' : '' %>"
+                data-search="<%= ((m.name || '') + ' ' + (m.member_type || '') + ' ' + (m.phone || '') + ' ' + (m.email || '') + ' #' + m.member_id).toLowerCase() %>"
+                data-member-name="<%= m.name %>"
+                data-suspended="<%= suspended ? 'true' : 'false' %>"
+                data-at-limit="<%= atLimit ? 'true' : 'false' %>"
+                data-active="<%= active %>"
+                data-max="<%= max %>"
+              >
+                <div class="d-flex align-items-start gap-2 min-w-0 flex-grow-1 me-2">
+                  <input
+                    class="form-check-input mt-1 flex-shrink-0 issue-radio"
+                    type="radio"
+                    name="member_id"
+                    value="<%= m.member_id %>"
+                    data-name="<%= m.name %>"
+                    data-type="<%= m.member_type %>"
+                    data-phone="<%= m.phone || '' %>"
+                    data-active="<%= active %>"
+                    data-max="<%= max %>"
+                    data-held-books="<%= m.held_book_ids || '' %>"
+                    <%= isPreselected ? 'checked' : '' %>
+                    <%= blocked ? 'disabled' : '' %>
+                  />
+                  <div class="min-w-0">
+                    <div class="fw-semibold text-dark issue-item-name">
+                      <%= m.name %>
+                      <span class="badge rounded-pill text-bg-light border text-capitalize ms-1 fw-normal"><%= m.member_type %></span>
+                    </div>
+                    <div class="small text-secondary">
+                      Member #<%= m.member_id %><% if (m.phone) { %> &middot; <span class="font-monospace"><%= m.phone %></span><% } %>
+                    </div>
+                  </div>
                 </div>
 
-                <!-- Right: loans status with circular progress -->
-                <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                <div class="d-flex flex-column align-items-end flex-shrink-0 text-end">
                   <% if (suspended) { %>
-                    <span class="badge issue-badge-suspended">Suspended</span>
+                    <span class="circ-status-badge circ-status-overdue">Suspended</span>
                   <% } else if (atLimit) { %>
-                    <span class="badge issue-badge-limit">Limit reached</span>
+                    <span class="circ-status-badge circ-status-overdue">Limit (<%= active %>/<%= max %>)</span>
+                  <% } else { %>
+                    <span class="circ-status-badge circ-status-active"><%= active %> / <%= max %> loans</span>
                   <% } %>
-
-                  <div class="issue-circle-wrapper d-inline-flex align-items-center gap-2"
-                       title="<%= active %> of <%= max %> loans used (<%= pct %>%)"
-                       aria-label="<%= active %> of <%= max %> loans used">
-                    <div class="issue-circle-progress" aria-hidden="true">
-                      <svg class="issue-circle-svg" width="22" height="22" viewBox="0 0 24 24">
-                        <circle class="issue-circle-track" cx="12" cy="12" r="9.5" />
-                        <circle class="issue-circle-bar <%= atLimit ? 'issue-circle-bar-danger' : (pct >= 66 ? 'issue-circle-bar-warning' : 'issue-circle-bar-success') %>"
-                                cx="12" cy="12" r="9.5"
-                                stroke-dasharray="59.69"
-                                stroke-dashoffset="<%= (59.69 * (1 - pct / 100)).toFixed(1) %>" />
-                      </svg>
-                    </div>
-                    <span class="issue-stat-text small text-secondary font-monospace"><%= active %> of <%= max %> loans</span>
-                  </div>
                 </div>
               </label>
             <% }) %>
@@ -138,313 +303,364 @@
               No members match your search.
             </div>
           </div>
-        </div>
-
-        <!-- Step 2: Book -->
-        <div class="card issue-selection-card overflow-hidden">
-          <div class="card-header issue-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <div class="d-flex align-items-center gap-2">
-              <span class="issue-step-badge" aria-hidden="true">2</span>
-              <h2 class="h6 fw-bold mb-0 text-dark">Select Book</h2>
-              <span class="issue-header-count ms-1">(<%= availableBooksCount %> of <%= books.length %> available)</span>
-            </div>
-            <div class="issue-search-box">
-              <i class="bi bi-search issue-search-icon" aria-hidden="true"></i>
-              <label for="bookSearch" class="visually-hidden">Search books</label>
-              <input type="search" id="bookSearch" class="form-control form-control-sm issue-search-input"
-                     placeholder="Search title or ISBN..." aria-label="Search books">
-            </div>
-          </div>
-
-          <% if (availableBooksCount === 0) { %>
-            <div class="issue-ineligible-banner p-3 d-flex align-items-start gap-2">
-              <i class="bi bi-journal-x text-warning flex-shrink-0 fs-5 mt-1" aria-hidden="true"></i>
-              <div>
-                <div class="fw-bold small">No books currently available</div>
-                <div class="small">Every catalog copy is currently issued or unavailable.</div>
-              </div>
-            </div>
-          <% } %>
-
-          <div class="list-group list-group-flush issue-list-scroll" id="bookList">
-            <% books.forEach((b) => {
-              const available = Number(b.available_copies) || 0;
-              const total = Number(b.total_copies) || 0;
-              const out = available <= 0;
-              const isLow = available === 1 || (total > 0 && (available / total) <= 0.25);
-              const pct = total > 0 ? Math.round((available / total) * 100) : 0;
-              const isPreselected = preBook === String(b.book_id) && !out;
-            %>
-              <label class="list-group-item issue-row sw-row d-flex align-items-center justify-content-between <%= out ? 'is-blocked' : '' %> <%= isPreselected ? 'issue-row-selected bg-success-subtle' : '' %>"
-                     data-search="<%= (b.title + ' ' + b.isbn).toLowerCase() %>">
-                <!-- Left: radio and book details (single horizontal level) -->
-                <div class="d-flex align-items-center gap-2 min-w-0 flex-grow-1 me-3">
-                  <input class="form-check-input mt-0 flex-shrink-0 issue-radio" type="radio" name="book_id"
-                         value="<%= b.book_id %>"
-                         data-title="<%= b.title %>"
-                         data-isbn="<%= b.isbn %>"
-                         data-available="<%= available %>"
-                         data-total="<%= total %>"
-                         <%= isPreselected ? 'checked' : '' %>
-                         <%= out ? 'disabled' : '' %> required>
-                  <span class="fw-semibold text-dark issue-item-name text-truncate" title="<%= b.title %>"><%= b.title %></span>
-                  <span class="small text-secondary font-monospace flex-shrink-0"><%= b.isbn %></span>
-                </div>
-
-                <!-- Right: availability status with circular progress -->
-                <div class="d-flex align-items-center gap-2 flex-shrink-0">
-                  <% if (out) { %>
-                    <span class="badge issue-badge-out">None available</span>
-                  <% } else if (isLow) { %>
-                    <span class="badge issue-badge-low">Low stock</span>
-                  <% } %>
-
-                  <div class="issue-circle-wrapper d-inline-flex align-items-center gap-2"
-                       title="<%= out ? '0 of ' + total + ' available' : available + ' of ' + total + ' available' %> (<%= pct %>%)"
-                       aria-label="<%= out ? '0 of ' + total + ' available' : available + ' of ' + total + ' available' %>">
-                    <div class="issue-circle-progress" aria-hidden="true">
-                      <svg class="issue-circle-svg" width="22" height="22" viewBox="0 0 24 24">
-                        <circle class="issue-circle-track" cx="12" cy="12" r="9.5" />
-                        <circle class="issue-circle-bar <%= out ? 'issue-circle-bar-danger' : (isLow ? 'issue-circle-bar-warning' : 'issue-circle-bar-success') %>"
-                                cx="12" cy="12" r="9.5"
-                                stroke-dasharray="59.69"
-                                stroke-dashoffset="<%= (59.69 * (1 - pct / 100)).toFixed(1) %>" />
-                      </svg>
-                    </div>
-                    <span class="issue-stat-text small text-secondary font-monospace">
-                      <%= out ? '0 of ' + total + ' available' : available + ' of ' + total + ' available' %>
-                    </span>
-                  </div>
-                </div>
-              </label>
-            <% }) %>
-            <div class="list-group-item text-center text-secondary small py-4 d-none" id="bookEmpty">
-              No books match your search.
-            </div>
-          </div>
-        </div>
+        </section>
       </div>
 
-      <!-- RIGHT: loan summary -->
-      <div class="col-12 col-lg-4">
-        <div class="issue-summary-card bg-white shadow-sm" aria-live="polite">
-          <div class="issue-summary-header p-3">
-            <h2 class="h6 fw-bold mb-0 text-dark">Loan Summary</h2>
+      <!-- CHECKOUT CONFIRMATION DOCK: Selected Book & Selected Member Side by Side on Desktop, Stacked on Mobile -->
+      <section class="card issue-summary-card" aria-labelledby="checkout-summary-heading" aria-live="polite">
+        <div class="issue-summary-header p-3 px-md-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <h2 class="h5 mb-0" id="checkout-summary-heading">Checkout Review &amp; Confirmation</h2>
           </div>
+          <span class="small text-secondary">
+            Issued by <strong><%= staffName %></strong> &middot; ₹2/day overdue policy
+          </span>
+        </div>
 
-          <div class="p-3 p-md-4">
-            <!-- Group 1: Selected Member -->
-            <div class="issue-summary-group mb-3 pb-3 border-bottom">
-              <div class="issue-group-label text-uppercase mb-2">Selected Member</div>
-              <div class="mb-2">
-                <div class="text-secondary small mb-1">Member Name &amp; Type</div>
-                <div class="fw-semibold text-dark" id="sumMember">
-                  <span class="text-secondary fw-normal">Not selected</span>
-                </div>
-              </div>
-              <div>
-                <div class="text-secondary small mb-1">Loans after this issue</div>
-                <div class="fw-semibold text-dark font-monospace" id="sumLoans">—</div>
+        <div class="p-3 p-md-4">
+          <div class="checkout-review-grid">
+            <!-- Selected Book Card -->
+            <div class="checkout-selected-box" id="selectedBookCard">
+              <span class="issue-group-label text-uppercase">Selected Book</span>
+              <strong class="checkout-selected-title" id="sumBook">No book selected yet</strong>
+              <span class="checkout-selected-meta" id="sumBookMeta">Choose or scan an available book above</span>
+              <div class="checkout-stat-pill" id="sumCopies">
+                <i class="bi bi-collection" aria-hidden="true"></i>
+                <span>Available copies: —</span>
               </div>
             </div>
 
-            <!-- Group 2: Selected Book -->
-            <div class="issue-summary-group mb-3 pb-3 border-bottom">
-              <div class="issue-group-label text-uppercase mb-2">Selected Book</div>
-              <div class="mb-2">
-                <div class="text-secondary small mb-1">Book Title</div>
-                <div class="fw-semibold text-dark" id="sumBook">
-                  <span class="text-secondary fw-normal">Not selected</span>
-                </div>
-              </div>
-              <div>
-                <div class="text-secondary small mb-1">Copies left after this issue</div>
-                <div class="fw-semibold text-dark font-monospace" id="sumCopies">—</div>
+            <!-- Selected Member Card -->
+            <div class="checkout-selected-box" id="selectedMemberCard">
+              <span class="issue-group-label text-uppercase">Selected Member</span>
+              <strong class="checkout-selected-title" id="sumMember">No member selected yet</strong>
+              <span class="checkout-selected-meta" id="sumMemberMeta">Choose an eligible student or faculty member</span>
+              <div class="checkout-stat-pill" id="sumEligibility">
+                <i class="bi bi-person-check" aria-hidden="true"></i>
+                <span>Borrowing eligibility: —</span>
               </div>
             </div>
 
-            <!-- Group 3: Loan Details -->
-            <div class="issue-summary-group mb-3 pb-3 border-bottom">
-              <div class="issue-group-label text-uppercase mb-2">Loan Details</div>
-              <div class="issue-loan-details-box p-3 rounded-3 mb-2">
-                <div class="d-flex justify-content-between mb-1">
-                  <span class="text-secondary small">Issue date</span>
-                  <span class="fw-semibold text-dark small font-monospace"><%= fmt(today) %></span>
+            <!-- Loan Terms & Confirmation Action -->
+            <div class="checkout-confirm-box">
+              <div class="checkout-terms-row">
+                <div>
+                  <span class="text-secondary small d-block">Issue date</span>
+                  <strong class="font-monospace small text-dark"><%= fmt(today) %></strong>
                 </div>
-                <div class="d-flex justify-content-between mb-1">
-                  <span class="text-secondary small">Due date</span>
-                  <span class="fw-semibold text-dark small font-monospace"><%= fmt(due) %></span>
-                </div>
-                <div class="d-flex justify-content-between mb-1">
-                  <span class="text-secondary small">Loan duration</span>
-                  <span class="fw-semibold text-dark small">14 days</span>
-                </div>
-                <div class="d-flex justify-content-between">
-                  <span class="text-secondary small">Issued by</span>
-                  <span class="fw-semibold text-dark small"><%= staffName %></span>
+                <div>
+                  <span class="text-secondary small d-block">Due date (14 days)</span>
+                  <strong class="font-monospace text-dark fs-6"><%= fmt(due) %></strong>
                 </div>
               </div>
-              <div class="issue-policy-note small text-secondary">
-                <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
-                Fine: ₹2 per overdue day after the due date. Dates and staff recorded by server.
-              </div>
-            </div>
 
-            <!-- Action buttons -->
-            <div class="d-grid gap-2">
-              <button type="submit" class="issue-btn-submit" id="issueBtn" disabled>
-                <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>
-                <span>Confirm &amp; Issue Book</span>
-              </button>
-              <a href="/circulation" class="issue-btn-cancel">Cancel</a>
+              <div id="duplicateLoanWarning" class="checkout-field-error d-none mb-2" role="alert"></div>
+
+              <div class="d-flex flex-wrap gap-2 mt-auto">
+                <button type="submit" class="issue-btn-submit flex-grow-1" data-glass-host="tinted" id="issueBtn">
+                  <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>
+                  <span>Confirm &amp; Issue Book</span>
+                </button>
+                <a href="/circulation" class="issue-btn-cancel px-3">Cancel</a>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      </section>
+    </form>
 
-    </div>
-  </form>
+    <script>
+      (function () {
+        const form = document.getElementById('issueForm');
+        if (!form) return;
 
-  <script>
-    (function () {
-      const form = document.getElementById('issueForm');
-      if (!form) return;
+        const btn = document.getElementById('issueBtn');
+        const bookSearch = document.getElementById('bookSearch');
+        const memberSearch = document.getElementById('memberSearch');
+        const bookError = document.getElementById('bookFieldError');
+        const memberError = document.getElementById('memberFieldError');
+        const bookScanNotice = document.getElementById('bookScanNotice');
+        const dupWarning = document.getElementById('duplicateLoanWarning');
 
-      const btn = document.getElementById('issueBtn');
-      const sumMember = document.getElementById('sumMember');
-      const sumLoans = document.getElementById('sumLoans');
-      const sumBook = document.getElementById('sumBook');
-      const sumCopies = document.getElementById('sumCopies');
+        const sumBook = document.getElementById('sumBook');
+        const sumBookMeta = document.getElementById('sumBookMeta');
+        const sumCopies = document.getElementById('sumCopies');
+        const sumMember = document.getElementById('sumMember');
+        const sumMemberMeta = document.getElementById('sumMemberMeta');
+        const sumEligibility = document.getElementById('sumEligibility');
+        const selectedBookCard = document.getElementById('selectedBookCard');
+        const selectedMemberCard = document.getElementById('selectedMemberCard');
 
-      // Cache row collections
-      const memberRows = Array.from(document.querySelectorAll('#memberList .sw-row'));
-      const bookRows = Array.from(document.querySelectorAll('#bookList .sw-row'));
+        const startAnotherBtn = document.getElementById('startAnotherCheckoutBtn');
+        const receiptEl = document.getElementById('checkoutSuccessReceipt');
 
-      function setText(el, text) {
-        if (el) el.textContent = text;
-      }
+        const memberRows = Array.from(document.querySelectorAll('#memberList .sw-row'));
+        const bookRows = Array.from(document.querySelectorAll('#bookList .sw-row'));
 
-      function updateRowHighlight(rows) {
-        for (let i = 0; i < rows.length; i++) {
-          const row = rows[i];
-          const radio = row.querySelector('input[type="radio"]');
-          const isChecked = Boolean(radio && radio.checked);
-          row.classList.toggle('issue-row-selected', isChecked);
-          row.classList.toggle('bg-success-subtle', isChecked);
-        }
-      }
-
-      function update() {
-        const m = form.querySelector('input[name="member_id"]:checked');
-        const b = form.querySelector('input[name="book_id"]:checked');
-
-        updateRowHighlight(memberRows);
-        updateRowHighlight(bookRows);
-
-        if (m) {
-          const active = Number(m.dataset.active) || 0;
-          const max = m.dataset.max || 3;
-          const after = active + 1;
-          setText(sumMember, m.dataset.name + ' (' + m.dataset.type + ')');
-          setText(sumLoans, after + ' of ' + max);
-        } else {
-          setText(sumMember, 'Not selected');
-          setText(sumLoans, '—');
+        function setFieldError(el, message) {
+          if (!el) return;
+          el.textContent = message || '';
+          el.classList.toggle('d-none', !message);
         }
 
-        if (b) {
-          const avail = Number(b.dataset.available) || 0;
-          const total = b.dataset.total || 0;
-          const left = Math.max(0, avail - 1);
-          setText(sumBook, b.dataset.title);
-          setText(sumCopies, left + ' of ' + total);
-        } else {
-          setText(sumBook, 'Not selected');
-          setText(sumCopies, '—');
+        function setScanNotice(message) {
+          if (!bookScanNotice) return;
+          bookScanNotice.textContent = message || '';
+          bookScanNotice.classList.toggle('d-none', !message);
         }
 
-        const isReady = Boolean(m && b);
-        btn.disabled = !isReady;
-
-        if (isReady) {
-          form.dataset.confirm = 'Issue "' + b.dataset.title + '" to ' + m.dataset.name + ' (' + m.dataset.type + ') for a 14-day loan?';
-          form.dataset.title = 'Confirm Book Loan';
-          form.dataset.btn = 'Confirm & Issue';
-          form.dataset.variant = 'success';
-        } else {
-          delete form.dataset.confirm;
-          delete form.dataset.title;
-          delete form.dataset.btn;
-          delete form.dataset.variant;
+        function updateRowHighlight(rows) {
+          rows.forEach((row) => {
+            const radio = row.querySelector('input[type="radio"]');
+            const isChecked = Boolean(radio && radio.checked);
+            row.classList.toggle('issue-row-selected', isChecked);
+            if (isChecked) row.classList.remove('issue-row-errored');
+          });
         }
-      }
 
-      // Debounce helper
-      function debounce(fn, delay) {
-        let timer = null;
-        return function () {
-          const context = this;
-          const args = arguments;
-          clearTimeout(timer);
-          timer = setTimeout(function () {
-            fn.apply(context, args);
-          }, delay);
-        };
-      }
+        function hasDuplicateBook(memberRadio, bookRadio) {
+          if (!memberRadio || !bookRadio) return false;
+          const held = (memberRadio.dataset.heldBooks || '')
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
+          return held.includes(String(bookRadio.value));
+        }
 
-      // Search filter with cached rows and debounce
-      function bindSearch(inputId, rows, emptyId) {
-        const input = document.getElementById(inputId);
-        const empty = document.getElementById(emptyId);
-        if (!input || !empty) return;
+        function update() {
+          const m = form.querySelector('input[name="member_id"]:checked');
+          const b = form.querySelector('input[name="book_id"]:checked');
 
-        const filter = debounce(function () {
-          const q = input.value.trim().toLowerCase();
-          let shown = 0;
-          for (let i = 0; i < rows.length; i++) {
-            const row = rows[i];
-            const match = !q || row.dataset.search.indexOf(q) !== -1;
-            row.classList.toggle('d-none', !match);
-            if (match) shown++;
+          updateRowHighlight(memberRows);
+          updateRowHighlight(bookRows);
+
+          if (b) {
+            const avail = Number(b.dataset.available) || 0;
+            const total = Number(b.dataset.total) || 0;
+            const left = Math.max(0, avail - 1);
+            sumBook.textContent = b.dataset.title;
+            sumBookMeta.textContent = `${b.dataset.author ? b.dataset.author + ' · ' : ''}ISBN ${b.dataset.isbn}`;
+            sumCopies.innerHTML = `<i class="bi bi-check2-circle" aria-hidden="true"></i> <span>${avail} of ${total} available (${left} left after issue)</span>`;
+            selectedBookCard.classList.add('is-selected');
+          } else {
+            sumBook.textContent = 'No book selected yet';
+            sumBookMeta.textContent = 'Choose or scan an available book above';
+            sumCopies.innerHTML = `<i class="bi bi-collection" aria-hidden="true"></i> <span>Available copies: —</span>`;
+            selectedBookCard.classList.remove('is-selected');
           }
-          empty.classList.toggle('d-none', shown !== 0);
-        }, 180);
 
-        input.addEventListener('input', filter);
-      }
+          if (m) {
+            const active = Number(m.dataset.active) || 0;
+            const max = Number(m.dataset.max) || 3;
+            const after = active + 1;
+            sumMember.textContent = m.dataset.name;
+            sumMemberMeta.textContent = `${m.dataset.type.charAt(0).toUpperCase() + m.dataset.type.slice(1)}${m.dataset.phone ? ' · ' + m.dataset.phone : ''}`;
+            sumEligibility.innerHTML = `<i class="bi bi-person-check-fill" aria-hidden="true"></i> <span>Eligible · ${after} of ${max} loans after checkout</span>`;
+            selectedMemberCard.classList.add('is-selected');
+          } else {
+            sumMember.textContent = 'No member selected yet';
+            sumMemberMeta.textContent = 'Choose an eligible student or faculty member';
+            sumEligibility.innerHTML = `<i class="bi bi-person-check" aria-hidden="true"></i> <span>Borrowing eligibility: —</span>`;
+            selectedMemberCard.classList.remove('is-selected');
+          }
 
-      bindSearch('memberSearch', memberRows, 'memberEmpty');
-      bindSearch('bookSearch', bookRows, 'bookEmpty');
+          const isDup = hasDuplicateBook(m, b);
+          if (isDup) {
+            setFieldError(dupWarning, `${m.dataset.name} already holds an active copy of "${b.dataset.title}".`);
+          } else {
+            setFieldError(dupWarning, '');
+          }
 
-      // Run updates only on selection changes
-      form.addEventListener('change', update);
+          const isReady = Boolean(m && b && !isDup);
+          if (isReady) {
+            form.dataset.confirm = `Issue "${b.dataset.title}" to ${m.dataset.name} (${m.dataset.type}) for a 14-day loan?`;
+            form.dataset.title = 'Confirm Book Checkout';
+            form.dataset.btn = 'Confirm & Issue';
+            form.dataset.variant = 'success';
+          } else {
+            delete form.dataset.confirm;
+            delete form.dataset.title;
+            delete form.dataset.btn;
+            delete form.dataset.variant;
+          }
+        }
 
-      // Double-submission protection & Issuing state handling:
-      // When modal's confirm button is clicked
-      const modalConfirmBtn = document.getElementById('confirm');
-      if (modalConfirmBtn) {
-        modalConfirmBtn.addEventListener('click', function () {
-          if (form.dataset.confirm && !btn.disabled) {
-            btn.disabled = true;
-            btn.textContent = 'Issuing...';
-            modalConfirmBtn.disabled = true;
-            modalConfirmBtn.textContent = 'Issuing...';
+        // Click explanations on blocked rows so staff get clear inline validation beside the field
+        bookRows.forEach((row) => {
+          row.addEventListener('click', () => {
+            if (row.dataset.out === 'true') {
+              setScanNotice('');
+              setFieldError(
+                bookError,
+                `No copies of "${row.dataset.title}" are currently available (0 of ${row.dataset.total} in stock).`,
+              );
+            } else {
+              setFieldError(bookError, '');
+            }
+          });
+        });
+
+        memberRows.forEach((row) => {
+          row.addEventListener('click', () => {
+            if (row.dataset.suspended === 'true') {
+              setFieldError(
+                memberError,
+                `${row.dataset.memberName}'s account is suspended and cannot borrow books.`,
+              );
+            } else if (row.dataset.atLimit === 'true') {
+              setFieldError(
+                memberError,
+                `${row.dataset.memberName} has reached the loan limit (${row.dataset.active} of ${row.dataset.max} books held).`,
+              );
+            } else {
+              setFieldError(memberError, '');
+            }
+          });
+        });
+
+        // Search filter + Keyboard Barcode Scanner (ISBN + Enter)
+        function filterRows(input, rows, emptyEl) {
+          const q = input.value.trim().toLowerCase();
+          const qDigits = q.replace(/[\s-]+/g, '');
+          let visible = [];
+          rows.forEach((row) => {
+            const hay = row.dataset.search || '';
+            const isbn = row.dataset.isbn || '';
+            const match = !q || hay.includes(q) || (qDigits && isbn.includes(qDigits));
+            row.classList.toggle('d-none', !match);
+            if (match) visible.push(row);
+          });
+          if (emptyEl) emptyEl.classList.toggle('d-none', visible.length > 0);
+          return visible;
+        }
+
+        const bookEmpty = document.getElementById('bookEmpty');
+        const memberEmpty = document.getElementById('memberEmpty');
+
+        if (bookSearch) {
+          bookSearch.addEventListener('input', () => {
+            setScanNotice('');
+            filterRows(bookSearch, bookRows, bookEmpty);
+          });
+
+          // Barcode scanner enters ISBN followed by Enter
+          bookSearch.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            const raw = bookSearch.value.trim();
+            if (!raw) return;
+
+            const normalized = raw.toLowerCase().replace(/[\s-]+/g, '');
+            const visible = filterRows(bookSearch, bookRows, bookEmpty);
+            const exactIsbnRow = bookRows.find((r) => r.dataset.isbn === normalized);
+            const targetRow = exactIsbnRow || (visible.length === 1 ? visible[0] : null);
+
+            if (!targetRow) {
+              setScanNotice('');
+              setFieldError(
+                bookError,
+                visible.length === 0
+                  ? `No catalog title matches "${raw}".`
+                  : `${visible.length} titles match "${raw}" — select the desired book below.`,
+              );
+              return;
+            }
+
+            if (targetRow.dataset.out === 'true') {
+              setScanNotice('');
+              setFieldError(
+                bookError,
+                `No copies of "${targetRow.dataset.title}" are available (0 of ${targetRow.dataset.total} in stock).`,
+              );
+              targetRow.scrollIntoView({ block: 'nearest' });
+              return;
+            }
+
+            const radio = targetRow.querySelector('input[type="radio"]');
+            if (radio) {
+              radio.checked = true;
+              setFieldError(bookError, '');
+              setScanNotice(`Selected "${targetRow.dataset.title}" via ISBN lookup.`);
+              targetRow.scrollIntoView({ block: 'nearest' });
+              update();
+              const selectedMember = form.querySelector('input[name="member_id"]:checked');
+              if (!selectedMember && memberSearch) {
+                memberSearch.focus();
+              }
+            }
+          });
+        }
+
+        if (memberSearch) {
+          memberSearch.addEventListener('input', () => {
+            filterRows(memberSearch, memberRows, memberEmpty);
+          });
+          memberSearch.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            const visible = filterRows(memberSearch, memberRows, memberEmpty);
+            const eligibleVisible = visible.filter(
+              (r) => r.dataset.suspended !== 'true' && r.dataset.atLimit !== 'true',
+            );
+            if (eligibleVisible.length === 1) {
+              const radio = eligibleVisible[0].querySelector('input[type="radio"]');
+              if (radio) {
+                radio.checked = true;
+                setFieldError(memberError, '');
+                eligibleVisible[0].scrollIntoView({ block: 'nearest' });
+                update();
+              }
+            } else if (visible.length === 1) {
+              visible[0].click();
+            }
+          });
+        }
+
+        form.addEventListener('change', (e) => {
+          if (e.target && e.target.name === 'book_id') setFieldError(bookError, '');
+          if (e.target && e.target.name === 'member_id') setFieldError(memberError, '');
+          update();
+        });
+
+        // Validate inline beside relevant fields if submitted before ready
+        form.addEventListener('submit', (e) => {
+          const m = form.querySelector('input[name="member_id"]:checked');
+          const b = form.querySelector('input[name="book_id"]:checked');
+          const isDup = hasDuplicateBook(m, b);
+
+          if (!b || !m || isDup) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (!b && !bookError.textContent.trim()) {
+              setFieldError(bookError, 'Please select an available book to issue.');
+            }
+            if (!m && !memberError.textContent.trim()) {
+              setFieldError(memberError, 'Please select an eligible member.');
+            }
+            if (isDup) {
+              setFieldError(bookError, `${m.dataset.name} already holds an active copy of "${b.dataset.title}".`);
+            }
+            if (!b && bookSearch) bookSearch.focus();
+            else if (!m && memberSearch) memberSearch.focus();
+            return;
           }
         });
-      }
 
-      // Direct submit fallback (if modal is bypassed or disabled)
-      form.addEventListener('submit', function (e) {
-        if (!form.dataset.confirm && !btn.disabled) {
+        form.addEventListener('sw:confirmed', () => {
           btn.disabled = true;
-          btn.textContent = 'Issuing...';
+          btn.querySelector('i').className = 'spinner-border spinner-border-sm me-1';
+          btn.querySelector('span').textContent = 'Issuing…';
+        });
+
+        if (startAnotherBtn) {
+          startAnotherBtn.addEventListener('click', () => {
+            if (receiptEl) receiptEl.remove();
+            if (bookSearch) bookSearch.focus();
+          });
         }
-      });
 
-      // Initialize state
-      update();
-    })();
-  </script>
-
+        update();
+      })();
+    </script>
   <% } %>
 </div>

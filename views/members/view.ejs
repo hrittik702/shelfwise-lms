@@ -1,377 +1,359 @@
 <% layout('/layout/boilerplate') %>
 
 <div class="member-detail-page workspace-page">
-  <% const fmt = (d) => d ? new Date(d).toLocaleDateString('en-IN', { day:
-  '2-digit', month: 'short', year: 'numeric' }) : '—'; const maxLoans =
-  member.member_type === 'faculty' ? 5 : 3; const active =
-  Number(member.active_loans) || 0; const totalIssues =
-  Number(member.total_issues) || 0; const unpaid = Number(member.unpaid_fines)
-  || 0; const isActive = member.status === 'active'; const isAtLimit = active >=
-  maxLoans; const canDelete = active === 0 && unpaid === 0; const loans =
-  (typeof activeLoans !== 'undefined' && Array.isArray(activeLoans)) ?
-  activeLoans : []; %>
+  <%
+    const fmt = (d) => d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+    const maxLoans = member.member_type === 'faculty' ? 5 : 3;
+    const active = Number(member.active_loans) || 0;
+    const slotsLeft = Math.max(0, maxLoans - active);
+    const totalIssues = Number(member.total_issues) || 0;
+    const unpaid = Number(member.unpaid_fines) || 0;
+    const isActive = member.status === 'active';
+    const isAtLimit = active >= maxLoans;
+    const isEligible = isActive && !isAtLimit;
+    const canDelete = active === 0 && totalIssues === 0 && unpaid === 0;
+    const loans = (typeof activeLoans !== 'undefined' && Array.isArray(activeLoans)) ? activeLoans : [];
+    const fines = (typeof memberFines !== 'undefined' && Array.isArray(memberFines)) ? memberFines : [];
+    const safeBackUrl = typeof backUrl === 'string' && backUrl ? backUrl : '/members';
+    const safeBackQuery = typeof backQuery === 'string' && backQuery ? backQuery : '';
+  %>
 
-  <!-- Back navigation -->
+  <!-- Back navigation preserving directory filters -->
   <div class="workspace-back">
-    <a href="/members" class="members-back-link">
+    <a href="<%= safeBackUrl %>" class="members-back-link">
       <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>
-      <span>Back to Members</span>
+      <span>Back to Member Directory</span>
     </a>
   </div>
 
-  <!-- Header & Actions -->
-  <div
-    class="workspace-heading"
-  >
+  <!-- Header & Button Hierarchy -->
+  <div class="workspace-heading">
     <div>
-      <h1 class="members-title h3 fw-bold mb-1"><%= member.name %></h1>
+      <h1 class="members-title mb-1"><%= member.name %></h1>
+      <p class="text-secondary mb-0">
+        <span class="member-role-pill role-<%= member.member_type %> me-1">
+          <i class="bi bi-<%= member.member_type === 'faculty' ? 'briefcase' : 'mortarboard' %>" aria-hidden="true"></i>
+          <span class="text-capitalize"><%= member.member_type %></span>
+        </span>
+        &middot; <span class="font-monospace">Member #<%= member.member_id %></span>
+        &middot; Joined <%= fmt(member.join_date) %>
+      </p>
     </div>
 
     <div class="d-flex align-items-center gap-2 flex-shrink-0">
       <a
-        href="/members/<%= member.member_id %>/update"
-        class="members-btn-secondary"
+        href="/members/<%= member.member_id %>/update<%= safeBackQuery ? '?' + safeBackQuery : '' %>"
+        class="members-btn-secondary btn-sm"
       >
         <i class="bi bi-pencil me-1" aria-hidden="true"></i>
         <span>Edit Member</span>
       </a>
-      <% if (isActive && !isAtLimit) { %>
-      <a
-        href="/circulation/issue?member_id=<%= member.member_id %>"
-        class="members-btn-primary btn-sm"
-      >
-        <i
-          class="bi bi-journal-plus members-btn-icon-gold me-1"
-          aria-hidden="true"
-        ></i>
-        <span>Issue Book</span>
-      </a>
+      <% if (isEligible) { %>
+        <a
+          href="/circulation/issue?member_id=<%= member.member_id %>"
+          class="members-btn-primary btn-sm" data-glass-host="tinted"
+        >
+          <i class="bi bi-journal-plus me-1" aria-hidden="true"></i>
+          <span>Issue a Book</span>
+        </a>
       <% } %>
     </div>
   </div>
 
-  <div class="row g-4">
-    <!-- LEFT: Main Information & Active Loans -->
-    <div class="col-12 col-lg-8">
-      <!-- Stats Overview -->
-      <div class="row g-3 mb-4">
-        <div class="col-12 col-md-4">
-          <div class="members-summary-card p-3 p-md-4 h-100 bg-white">
-            <div class="text-secondary small fw-medium mb-1">Active Loans</div>
-            <div class="fs-2 fw-bold text-dark font-monospace">
-              <%= active %>
-              <span class="fs-6 text-secondary fw-normal"
-                >/
-                <%= maxLoans %>
-                limit</span
-              >
-            </div>
-            <% if (isAtLimit) { %>
-            <div class="small text-warning-emphasis mt-1">
-              <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
-              Limit reached
-            </div>
-            <% } %>
-          </div>
-        </div>
-
-        <div class="col-12 col-md-4">
-          <div class="members-summary-card p-3 p-md-4 h-100 bg-white">
-            <div class="text-secondary small fw-medium mb-1">
-              Lifetime Borrowings
-            </div>
-            <div class="fs-2 fw-bold text-dark font-monospace">
-              <%= totalIssues %>
-            </div>
-            <div class="small text-secondary mt-1">Total loans issued</div>
-          </div>
-        </div>
-
-        <div class="col-12 col-md-4">
-          <div
-            class="members-summary-card p-3 p-md-4 h-100 bg-white <%= unpaid > 0 ? 'members-card-suspended' : '' %>"
-          >
-            <div class="text-secondary small fw-medium mb-1">
-              Outstanding Fines
-            </div>
-            <div
-              class="fs-2 fw-bold font-monospace <%= unpaid > 0 ? 'text-danger' : 'text-success' %>"
-            >
-              <%= unpaid > 0 ? '₹' + unpaid : '₹0' %>
-            </div>
-            <div
-              class="small <%= unpaid > 0 ? 'text-danger' : 'text-secondary' %> mt-1"
-            >
-              <%= unpaid > 0 ? 'Dues pending payment' : 'No overdue fines' %>
-            </div>
-          </div>
-        </div>
+  <!-- Borrowing Eligibility Banner (Based on Existing Rules) -->
+  <section
+    class="eligibility-banner <%= isEligible ? 'eligibility-ok' : 'eligibility-blocked' %> mb-4"
+    aria-label="Borrowing eligibility"
+  >
+    <div class="eligibility-icon" aria-hidden="true">
+      <i class="bi bi-<%= isEligible ? 'check-circle-fill' : (!isActive ? 'slash-circle-fill' : 'exclamation-triangle-fill') %>"></i>
+    </div>
+    <div class="eligibility-body">
+      <div class="eligibility-title">
+        <% if (isEligible) { %>
+          Eligible to borrow — <%= slotsLeft %> of <%= maxLoans %> loan <%= slotsLeft === 1 ? 'slot' : 'slots' %> open
+        <% } else if (!isActive) { %>
+          Ineligible to borrow — Account is currently suspended
+        <% } else { %>
+          Ineligible to borrow — Maximum loan limit reached (<%= active %> of <%= maxLoans %> books held)
+        <% } %>
       </div>
+      <div class="eligibility-note">
+        <% if (isEligible) { %>
+          <span class="text-capitalize"><%= member.member_type %></span> policy permits up to <%= maxLoans %> simultaneous 14-day loans (<%= active %> currently checked out).
+          <% if (unpaid > 0) { %>
+            <strong>Note:</strong> Member has ₹<%= unpaid %> in unpaid fines on file.
+          <% } %>
+        <% } else if (!isActive) { %>
+          Suspended accounts cannot check out new books. Edit the member profile to reinstate active status when ready.
+        <% } else { %>
+          Return at least one active book below before issuing another title under the <%= member.member_type %> limit.
+        <% } %>
+      </div>
+    </div>
+    <div class="eligibility-action">
+      <% if (isEligible) { %>
+        <a href="/circulation/issue?member_id=<%= member.member_id %>" class="members-btn-primary btn-sm" data-glass-host="tinted">
+          <span>Checkout book</span>
+        </a>
+      <% } else if (!isActive) { %>
+        <a href="/members/<%= member.member_id %>/update<%= safeBackQuery ? '?' + safeBackQuery : '' %>" class="members-btn-secondary btn-sm">
+          <span>Review status</span>
+        </a>
+      <% } %>
+    </div>
+  </section>
 
-      <!-- Current Active Loans Table -->
-      <div
-        class="card members-card mb-4 shadow-sm border-0 rounded-4 overflow-hidden bg-white"
-      >
-        <div
-          class="card-header bg-white border-bottom p-3 p-md-4 d-flex justify-content-between align-items-center"
-        >
+  <%- include('../includes/workspace-metrics', { items: [
+    { label: 'Active loans', value: `${active} / ${maxLoans}`, detail: isAtLimit ? 'Borrowing limit reached' : `${slotsLeft} remaining`, icon: 'journal-bookmark', tone: isAtLimit ? 'clay' : 'forest' },
+    { label: 'Lifetime borrowings', value: totalIssues, detail: 'Total loans recorded', icon: 'clock-history', tone: 'blue' },
+    { label: 'Outstanding fines', value: `₹${unpaid}`, detail: unpaid > 0 ? 'Unpaid charges on account' : 'Account in good standing', icon: 'receipt', tone: unpaid > 0 ? 'clay' : 'sage' }
+  ] }) %>
+
+  <div class="row g-4">
+    <!-- LEFT: Active Loans & Relevant Fines -->
+    <div class="col-12 col-lg-8">
+      <!-- 1. Current Active Loans -->
+      <div class="card members-card mb-4 overflow-hidden">
+        <div class="card-header p-3 p-md-4 d-flex justify-content-between align-items-center">
           <div>
-            <h2 class="h5 fw-bold mb-0 text-dark">Currently Borrowed Books</h2>
-            <p class="text-secondary small mb-0">
-              Active loans awaiting return
-            </p>
+            <h2 class="h5 mb-0">Current Loans</h2>
+            <p class="text-secondary small mb-0">Books currently checked out to <%= member.name %></p>
           </div>
-          <span class="badge rounded-pill bg-light text-dark border">
+          <span class="badge rounded-pill text-bg-light border">
             <%= loans.length %> active
           </span>
         </div>
 
         <div class="card-body p-0">
           <% if (loans.length > 0) { %>
-          <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0 members-table">
-              <thead>
-                <tr>
-                  <th scope="col" class="ps-3 text-center" style="width: 44px">
-                    #
-                  </th>
-                  <th scope="col">Book Title</th>
-                  <th scope="col">ISBN</th>
-                  <th scope="col" class="text-center">Issued On</th>
-                  <th scope="col" class="text-center">Due Date</th>
-                  <th scope="col" class="text-center">Status</th>
-                  <th scope="col" class="pe-3 text-end">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                <% loans.forEach((l, idx) => { const days =
-                Number(l.days_overdue) || 0; %>
-                <tr>
-                  <td class="ps-3 text-center text-secondary small">
-                    <%= idx + 1 %>
-                  </td>
-                  <td class="fw-semibold">
-                    <a href="/books/<%= l.book_id %>" class="members-name-link">
-                      <%= l.book_title %>
-                    </a>
-                    <% if (l.author) { %>
-                    <div class="small text-secondary"><%= l.author %></div>
-                    <% } %>
-                  </td>
-                  <td class="small text-secondary font-monospace">
-                    <%= l.isbn %>
-                  </td>
-                  <td class="text-center small text-nowrap font-monospace">
-                    <%= fmt(l.issue_date) %>
-                  </td>
-                  <td
-                    class="text-center small text-nowrap font-monospace <%= days > 0 ? 'text-danger fw-semibold' : '' %>"
-                  >
-                    <%= fmt(l.due_date) %>
-                  </td>
-                  <td class="text-center text-nowrap">
-                    <% if (days > 0) { %>
-                    <span class="circ-status-badge circ-status-overdue"
-                      ><%= days %>
-                      day<%= days === 1 ? '' : 's' %>
-                      overdue</span
-                    >
-                    <% } else if (days === 0) { %>
-                    <span class="circ-status-badge circ-status-due-today"
-                      >Due today</span
-                    >
-                    <% } else { %>
-                    <span class="circ-status-badge circ-status-active"
-                      ><%= Math.abs(days) %>
-                      day<%= days === -1 ? '' : 's' %>
-                      left</span
-                    >
-                    <% } %>
-                  </td>
-                  <td class="pe-3 text-end">
-                    <a
-                      href="/circulation/<%= l.issue_id %>/return"
-                      class="btn btn-outline-secondary btn-sm"
-                    >
-                      Return
-                    </a>
-                  </td>
-                </tr>
-                <% }) %>
-              </tbody>
-            </table>
-          </div>
+            <div class="table-responsive directory-table">
+              <table class="table table-hover align-middle mb-0 members-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Book Title</th>
+                    <th scope="col">ISBN</th>
+                    <th scope="col">Issued On</th>
+                    <th scope="col">Due Date</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" class="text-end">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <% loans.forEach((l) => {
+                    const days = Number(l.days_overdue) || 0;
+                  %>
+                    <tr>
+                      <td class="fw-semibold">
+                        <a href="/books/<%= l.book_id %>" class="members-name-link">
+                          <%= l.book_title %>
+                        </a>
+                        <% if (l.author) { %>
+                          <span class="record-note"><%= l.author %></span>
+                        <% } %>
+                      </td>
+                      <td data-label="ISBN" class="small text-secondary font-monospace">
+                        <%= l.isbn %>
+                      </td>
+                      <td data-label="Issued on" class="small text-nowrap font-monospace">
+                        <%= fmt(l.issue_date) %>
+                      </td>
+                      <td data-label="Due date" class="small text-nowrap font-monospace <%= days > 0 ? 'text-danger fw-semibold' : '' %>">
+                        <%= fmt(l.due_date) %>
+                      </td>
+                      <td data-label="Status" class="text-nowrap">
+                        <% if (days > 0) { %>
+                          <span class="circ-status-badge circ-status-overdue"><%= days %>d overdue</span>
+                        <% } else if (days === 0) { %>
+                          <span class="circ-status-badge circ-status-due-today">Due today</span>
+                        <% } else { %>
+                          <span class="circ-status-badge circ-status-active"><%= Math.abs(days) %>d left</span>
+                        <% } %>
+                      </td>
+                      <td data-label="Action" class="text-end">
+                        <a href="/circulation/<%= l.issue_id %>/return" class="circ-return-btn text-decoration-none">
+                          <i class="bi bi-arrow-return-left me-1" aria-hidden="true"></i>
+                          <span>Return</span>
+                        </a>
+                      </td>
+                    </tr>
+                  <% }) %>
+                </tbody>
+              </table>
+            </div>
           <% } else { %>
-          <div class="text-center py-5 px-3">
-            <i
-              class="bi bi-journal-check fs-2 text-secondary mb-2 d-block"
-              aria-hidden="true"
-            ></i>
-            <h3 class="h6 fw-bold text-dark mb-1">
-              No books currently on loan
-            </h3>
-            <p class="text-secondary small mb-0">
-              This member has returned all previous loans and has 0 active
-              borrowings.
-            </p>
-          </div>
+            <div class="workspace-empty-state py-5">
+              <span class="workspace-empty-icon" aria-hidden="true">
+                <i class="bi bi-journal-check"></i>
+              </span>
+              <h3>No books currently checked out</h3>
+              <p>This member holds zero active loans.</p>
+            </div>
           <% } %>
         </div>
       </div>
 
-      <!-- Member Profile Details Card -->
-      <div
-        class="card members-card shadow-sm border-0 rounded-4 overflow-hidden bg-white"
-      >
-        <div class="card-header bg-white border-bottom p-3 p-md-4">
-          <h2 class="h5 fw-bold mb-0 text-dark">Member Profile Details</h2>
+      <!-- 2. Relevant Fines -->
+      <div class="card members-card overflow-hidden">
+        <div class="card-header p-3 p-md-4 d-flex justify-content-between align-items-center">
+          <div>
+            <h2 class="h5 mb-0">Fine History &amp; Dues</h2>
+            <p class="text-secondary small mb-0">Overdue assessments associated with this member</p>
+          </div>
+          <a href="/fine?q=<%= encodeURIComponent(member.name) %>" class="books-btn-secondary btn-sm">
+            <span>Open in Ledger</span>
+          </a>
         </div>
-        <div class="card-body p-3 p-md-4">
-          <dl class="row mb-0">
-            <dt class="col-sm-3 text-secondary fw-normal">Full Name</dt>
-            <dd class="col-sm-9 fw-semibold"><%= member.name %></dd>
 
-            <dt class="col-sm-3 text-secondary fw-normal">Email Address</dt>
-            <dd class="col-sm-9 text-break"><%= member.email || '—' %></dd>
-
-            <dt class="col-sm-3 text-secondary fw-normal">Phone</dt>
-            <dd class="col-sm-9 font-monospace"><%= member.phone || '—' %></dd>
-
-            <dt class="col-sm-3 text-secondary fw-normal">Membership Role</dt>
-            <dd class="col-sm-9 text-capitalize"><%= member.member_type %></dd>
-
-            <dt class="col-sm-3 text-secondary fw-normal">Registration Date</dt>
-            <dd class="col-sm-9 font-monospace">
-              <%= fmt(member.join_date) %>
-            </dd>
-
-            <dt class="col-sm-3 text-secondary fw-normal">Status</dt>
-            <dd class="col-sm-9 mb-0">
-              <% if (isActive) { %>
-              <span class="circ-status-badge circ-status-active">Active</span>
-              <% } else { %>
-              <span class="circ-status-badge circ-status-overdue"
-                >Suspended</span
-              >
-              <% } %>
-            </dd>
-          </dl>
+        <div class="card-body p-0">
+          <% if (fines.length > 0) { %>
+            <div class="table-responsive directory-table">
+              <table class="table table-hover align-middle mb-0 members-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Book</th>
+                    <th scope="col">Loan Status</th>
+                    <th scope="col" class="text-end">Amount</th>
+                    <th scope="col">Payment</th>
+                    <th scope="col" class="text-end">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <% fines.forEach((f) => {
+                    const fineUnpaid = f.paid_status === 'unpaid';
+                  %>
+                    <tr>
+                      <td class="fw-semibold">
+                        <a href="/books/<%= f.book_id %>" class="members-name-link"><%= f.book_title %></a>
+                        <span class="record-id">Fine #<%= f.fine_id %> · Loan #<%= f.issue_id %></span>
+                      </td>
+                      <td data-label="Loan status" class="small">
+                        <% if (f.return_date) { %>
+                          <span>Returned <%= fmt(f.return_date) %></span>
+                        <% } else { %>
+                          <span class="text-danger fw-medium">Still on loan (Due <%= fmt(f.due_date) %>)</span>
+                        <% } %>
+                      </td>
+                      <td data-label="Amount" class="text-end font-monospace fw-bold <%= fineUnpaid ? 'text-danger' : 'text-dark' %>">
+                        ₹<%= f.amount %>
+                      </td>
+                      <td data-label="Payment" class="text-nowrap">
+                        <% if (fineUnpaid) { %>
+                          <span class="circ-status-badge circ-status-overdue">Unpaid</span>
+                        <% } else { %>
+                          <span class="circ-status-badge circ-status-active">Paid <%= fmt(f.paid_date) %></span>
+                        <% } %>
+                      </td>
+                      <td data-label="Action" class="text-end text-nowrap">
+                        <% if (fineUnpaid) { %>
+                          <form
+                            action="/fine/<%= f.fine_id %>/pay"
+                            method="POST"
+                            class="d-inline m-0"
+                            data-confirm="Collect ₹<%= f.amount %> from <%= member.name %> for &ldquo;<%= f.book_title %>&rdquo;?"
+                            data-btn="Collect ₹<%= f.amount %>"
+                            data-title="Confirm Fine Settlement"
+                            data-variant="success"
+                          >
+                            <button type="submit" class="fine-btn-collect">
+                              <i class="bi bi-cash-stack me-1" aria-hidden="true"></i>
+                              <span>Collect</span>
+                            </button>
+                          </form>
+                        <% } else { %>
+                          <span class="text-secondary small">Settled</span>
+                        <% } %>
+                      </td>
+                    </tr>
+                  <% }) %>
+                </tbody>
+              </table>
+            </div>
+          <% } else { %>
+            <div class="workspace-empty-state py-4">
+              <span class="workspace-empty-icon" aria-hidden="true">
+                <i class="bi bi-shield-check"></i>
+              </span>
+              <h3>No fines recorded</h3>
+              <p>This member has no unpaid dues or historical fine assessments.</p>
+            </div>
+          <% } %>
         </div>
       </div>
     </div>
 
-    <!-- RIGHT: Profile Sidebar & Safe Deletion -->
+    <!-- RIGHT: Clean Member Contact Profile & Safe Deletion -->
     <div class="col-12 col-lg-4">
-      <div
-        class="card members-card shadow-sm border-0 rounded-4 overflow-hidden bg-white mb-4 position-sticky"
-        style="top: 1.5rem"
-      >
-        <div class="card-header bg-white border-bottom p-3">
-          <h2 class="h6 fw-bold mb-0 text-dark">Membership Status</h2>
+      <div class="card members-card overflow-hidden mb-4 position-sticky" style="top: 5.2rem;">
+        <div class="card-header p-3">
+          <h2 class="h5 mb-0">Member Profile</h2>
         </div>
         <div class="card-body p-3 p-md-4">
-          <div class="d-flex align-items-center gap-3 mb-3">
-            <div
-              class="members-avatar rounded-circle d-flex align-items-center justify-content-center text-white fw-bold"
-            >
-              <%= (member.name || 'M').charAt(0).toUpperCase() %>
-            </div>
+          <div class="d-flex align-items-center gap-3 mb-3 pb-3 border-bottom">
+            <span class="record-avatar record-avatar-lg tone-<%= member.member_id % 4 %>" aria-hidden="true">
+              <%= (member.name || 'M').trim().split(/\s+/).slice(0, 2).map((p) => p.charAt(0)).join('').toUpperCase() %>
+            </span>
             <div class="min-w-0">
-              <h3 class="h6 fw-bold text-dark mb-0 text-truncate">
-                <%= member.name %>
-              </h3>
+              <strong class="d-block text-dark text-truncate"><%= member.name %></strong>
+              <span class="text-secondary small text-capitalize"><%= member.member_type %> account</span>
             </div>
           </div>
-          <div class="card-body p-3 p-md-4">
-            <dl class="row mb-0">
-              <dt class="col-sm-3 text-secondary fw-normal">Email Address</dt>
-              <dd class="col-sm-9 text-break"><%= member.email || '—' %></dd>
 
-              <dt class="col-sm-5 text-secondary fw-normal">Phone</dt>
-              <dd class="col-sm-9 font-monospace">
-                <%= member.phone || '—' %>
-              </dd>
-
-              <dt class="col-sm-3 text-secondary fw-normal">Membership Role</dt>
-              <dd class="col-sm-9 text-capitalize">
-                <%= member.member_type %>
-              </dd>
-
-              <dt class="col-sm-3 text-secondary fw-normal">
-                Registration Date
-              </dt>
-              <dd class="col-sm-9 font-monospace">
-                <%= fmt(member.join_date) %>
-              </dd>
-
-              <dt class="col-sm-3 text-secondary fw-normal">Status</dt>
-              <dd class="col-sm-9 mb-0">
+          <dl class="member-detail-dl mb-3">
+            <div>
+              <dt>Account Status</dt>
+              <dd>
                 <% if (isActive) { %>
-                <span class="circ-status-badge circ-status-active">Active</span>
+                  <span class="circ-status-badge circ-status-active">Active</span>
                 <% } else { %>
-                <span class="circ-status-badge circ-status-overdue"
-                  >Suspended</span
-                >
+                  <span class="circ-status-badge circ-status-overdue">Suspended</span>
                 <% } %>
               </dd>
-            </dl>
-          </div>
-          <div class="p-3 bg-light rounded-3 mb-3 border">
-            <div class="d-flex justify-content-between mb-1">
-              <span class="text-secondary small">Account status</span>
-              <span
-                class="fw-semibold <%= isActive ? 'text-success' : 'text-danger' %>"
-              >
-                <%= isActive ? 'Active' : 'Suspended' %>
-              </span>
             </div>
-            <div class="d-flex justify-content-between mb-1">
-              <span class="text-secondary small">Allowed limit</span>
-              <span class="fw-semibold text-dark font-monospace"
-                ><%= maxLoans %>
-                books</span
-              >
+            <div>
+              <dt>Email Address</dt>
+              <dd class="text-break"><%= member.email || '—' %></dd>
             </div>
-            <div class="d-flex justify-content-between">
-              <span class="text-secondary small">Available slots</span>
-              <span class="fw-bold font-monospace text-dark"
-                ><%= Math.max(0, maxLoans - active) %>
-                left</span
-              >
+            <div>
+              <dt>Phone Number</dt>
+              <dd class="font-monospace"><%= member.phone || '—' %></dd>
             </div>
-          </div>
+            <div>
+              <dt>Borrowing Limit</dt>
+              <dd class="font-monospace"><%= maxLoans %> books (14-day term)</dd>
+            </div>
+            <div>
+              <dt>Joined Date</dt>
+              <dd class="font-monospace"><%= fmt(member.join_date) %></dd>
+            </div>
+          </dl>
 
-          <!-- Danger Zone: Deletion with confirmation -->
           <div class="pt-3 border-top">
             <div class="text-secondary small mb-2">
               <i class="bi bi-shield-exclamation me-1" aria-hidden="true"></i>
-              <%= canDelete ? 'This member has no active loans or pending dues and can be safely deleted.' : 'Deletion restricted: member currently has active loans or unpaid fine records.' %>
+              <%= canDelete
+                ? 'No loans or unpaid charges on file. Record can be removed.'
+                : 'Deletion is restricted when a member has active loans, loan history, or unpaid fines.' %>
             </div>
-
             <% if (canDelete) { %>
-            <form
-              action="/members/<%= member.member_id %>/delete"
-              method="POST"
-              data-confirm="Are you sure you want to delete <%= member.name %>? This will permanently remove their member record."
-              data-btn="Delete Member"
-              data-title="Delete Member"
-              data-variant="danger"
-            >
-              <button type="submit" class="members-btn-danger w-100">
-                <i class="bi bi-trash3 me-1" aria-hidden="true"></i> Delete
-                Member
-              </button>
-            </form>
+              <form
+                action="/members/<%= member.member_id %>/delete"
+                method="POST"
+                data-confirm="Delete <%= member.name %> permanently from the member directory?"
+                data-btn="Delete Member"
+                data-title="Delete Member"
+                data-variant="danger"
+              >
+                <button type="submit" class="members-btn-danger w-100">
+                  <i class="bi bi-trash3 me-1" aria-hidden="true"></i>
+                  <span>Delete Member</span>
+                </button>
+              </form>
             <% } else { %>
-            <button
-              type="button"
-              class="members-btn-disabled w-100"
-              disabled
-              title="Member has active loans or dues"
-            >
-              <i class="bi bi-lock me-1" aria-hidden="true"></i> Delete Member
-              (Restricted)
-            </button>
+              <button type="button" class="members-btn-disabled w-100" disabled title="Member has loan history or active items">
+                <i class="bi bi-lock me-1" aria-hidden="true"></i>
+                <span>Delete Member (Restricted)</span>
+              </button>
             <% } %>
           </div>
         </div>

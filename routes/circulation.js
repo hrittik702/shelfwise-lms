@@ -7,7 +7,10 @@ const db = require('../config/db.js');
 router.get(
   '/',
   wrapAsync(async (req, res) => {
-    const tab = (req.query.tab || 'active').toLowerCase();
+    const rawTab = (req.query.tab || 'active').toLowerCase();
+    const validTabs = ['active', 'overdue', 'due-today', 'returned', 'all'];
+    const tab = validTabs.includes(rawTab) ? rawTab : 'active';
+    const initialQuery = typeof req.query.q === 'string' ? req.query.q : '';
 
     // 1. Fetch counts for all tabs
     const [[counts]] = await db.query(`
@@ -24,6 +27,8 @@ router.get(
     let whereClause = 'WHERE i.return_date IS NULL';
     if (tab === 'overdue') {
       whereClause = 'WHERE i.return_date IS NULL AND i.due_date < CURDATE()';
+    } else if (tab === 'due-today') {
+      whereClause = 'WHERE i.return_date IS NULL AND i.due_date = CURDATE()';
     } else if (tab === 'returned') {
       whereClause = 'WHERE i.return_date IS NOT NULL';
     } else if (tab === 'all') {
@@ -42,8 +47,11 @@ router.get(
         i.return_date,
         DATEDIFF(COALESCE(i.return_date, CURDATE()), i.due_date) AS days_overdue,
         b.title AS book_title,
+        b.author AS book_author,
         b.isbn,
         m.name AS member_name,
+        m.email AS member_email,
+        m.phone AS member_phone,
         m.member_type,
         s.name AS staff_name,
         f.fine_id,
@@ -65,6 +73,7 @@ router.get(
     res.render('circulation/view.ejs', {
       issues,
       currentTab: tab,
+      initialQuery,
       activeCount: Number(counts.active_count) || 0,
       overdueCount: Number(counts.overdue_count) || 0,
       dueTodayCount: Number(counts.due_today_count) || 0,
@@ -77,15 +86,45 @@ router.get(
 router.get(
   '/issue',
   wrapAsync(async (req, res) => {
-    const sql1 = `select * from member_details`;
-    const sql2 = `select book_id, title, isbn, available_copies, total_copies from books`;
-    const [members] = await db.query(sql1);
-    const [books] = await db.query(sql2);
+    const [members] = await db.query(`
+      SELECT m.member_id, m.name, m.email, m.phone, m.member_type, m.status,
+             COUNT(i.issue_id) AS active_loans,
+             GROUP_CONCAT(i.book_id) AS held_book_ids
+      FROM members m
+      LEFT JOIN issue i ON i.member_id = m.member_id AND i.return_date IS NULL
+      GROUP BY m.member_id
+      ORDER BY CASE WHEN m.status = 'active' THEN 0 ELSE 1 END, m.name ASC
+    `);
+
+    const [books] = await db.query(`
+      SELECT book_id, title, author, isbn, pub_year, category_name, available_copies, total_copies
+      FROM book_details
+      ORDER BY CASE WHEN available_copies > 0 THEN 0 ELSE 1 END, title ASC
+    `);
+
+    const formState = req.session.issueFormState || null;
+    const lastIssued = req.session.lastIssuedLoan || null;
+    delete req.session.issueFormState;
+    delete req.session.lastIssuedLoan;
+
+    const selectedMemberId =
+      formState && formState.memberId
+        ? formState.memberId
+        : req.query.member_id || '';
+    const selectedBookId =
+      formState && formState.bookId
+        ? formState.bookId
+        : req.query.book_id || '';
+    const fieldErrors =
+      formState && formState.fieldErrors ? formState.fieldErrors : {};
+
     res.render('circulation/issue.ejs', {
       members,
       books,
-      selectedMemberId: req.query.member_id,
-      selectedBookId: req.query.book_id,
+      selectedMemberId,
+      selectedBookId,
+      fieldErrors,
+      lastIssued,
     });
   }),
 );
@@ -93,38 +132,58 @@ router.get(
 router.post(
   '/issue',
   wrapAsync(async (req, res) => {
-    // 1. read inputs
-    const memberId = Number(req.body.member_id);
-    const bookId = Number(req.body.book_id);
+    const rawMember = req.body.member_id ? String(req.body.member_id).trim() : '';
+    const rawBook = req.body.book_id ? String(req.body.book_id).trim() : '';
+    const memberId = Number(rawMember);
+    const bookId = Number(rawBook);
     const staffId = req.session.staffId;
 
-    // 2. validate inputs before touching the database
-    if (![memberId, bookId].every((n) => Number.isSafeInteger(n) && n > 0)) {
+    const validMember = Number.isSafeInteger(memberId) && memberId > 0;
+    const validBook = Number.isSafeInteger(bookId) && bookId > 0;
+
+    if (!validMember || !validBook) {
+      const fieldErrors = {};
+      if (!validBook) fieldErrors.book = 'Select an available book from the catalog.';
+      if (!validMember) fieldErrors.member = 'Select an eligible library member.';
+      req.session.issueFormState = {
+        memberId: validMember ? String(memberId) : '',
+        bookId: validBook ? String(bookId) : '',
+        fieldErrors,
+      };
       req.flash('error', 'Select a member and a book.');
       return res.redirect('/circulation/issue');
     }
 
     const conn = await db.getConnection();
     let error = null;
+    const fieldErrors = {};
+    let issuedReceipt = null;
+
     try {
       await conn.beginTransaction();
 
-      // 3. fetch and lock both rows
+      // Fetch and lock both rows
       const [[member]] = await conn.query(
         'SELECT member_id, name, member_type, status FROM members WHERE member_id = ? FOR UPDATE',
         [memberId],
       );
       const [[book]] = await conn.query(
-        'SELECT book_id, title, available_copies FROM books WHERE book_id = ? FOR UPDATE',
+        'SELECT book_id, title, isbn, available_copies FROM books WHERE book_id = ? FOR UPDATE',
         [bookId],
       );
 
-      // 4. check rules in order, stop at the first failure
-      if (!member || !book) error = 'Member or book not found.';
-      else if (member.status !== 'active')
+      // Check rules in order, stop at the first failure
+      if (!member || !book) {
+        error = 'Member or book not found.';
+        if (!member) fieldErrors.member = 'Selected member was not found.';
+        if (!book) fieldErrors.book = 'Selected book was not found.';
+      } else if (member.status !== 'active') {
         error = `${member.name} is suspended.`;
-      else if (book.available_copies <= 0)
+        fieldErrors.member = `${member.name}'s account is suspended and cannot borrow books.`;
+      } else if (book.available_copies <= 0) {
         error = `No copies of "${book.title}" left.`;
+        fieldErrors.book = `No copies of "${book.title}" are currently available.`;
+      }
 
       if (!error) {
         const [[{ active }]] = await conn.query(
@@ -132,8 +191,10 @@ router.post(
           [memberId],
         );
         const max = member.member_type === 'faculty' ? 5 : 3;
-        if (active >= max)
+        if (active >= max) {
           error = `${member.name} already holds ${active} books (limit ${max}).`;
+          fieldErrors.member = `${member.name} has reached the ${member.member_type} limit (${active} of ${max} books held).`;
+        }
       }
 
       if (!error) {
@@ -141,37 +202,63 @@ router.post(
           'SELECT COUNT(*) AS dup FROM issue WHERE member_id = ? AND book_id = ? AND return_date IS NULL',
           [memberId, bookId],
         );
-        if (dup > 0) error = 'This member already has this book.';
+        if (dup > 0) {
+          error = 'This member already has this book.';
+          fieldErrors.book = `${member.name} already holds an active copy of "${book.title}".`;
+        }
       }
 
-      // 5. write, or roll back
       if (error) {
         await conn.rollback();
       } else {
-        await conn.query(
+        const [insertRes] = await conn.query(
           `INSERT INTO issue (book_id, member_id, staff_id, issue_date, due_date)
-         VALUES (?, ?, ?, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 14 DAY))`,
+           VALUES (?, ?, ?, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 14 DAY))`,
           [bookId, memberId, staffId],
         );
         await conn.query(
           'UPDATE books SET available_copies = available_copies - 1 WHERE book_id = ?',
           [bookId],
         );
+        const [[createdLoan]] = await conn.query(
+          `SELECT issue_id,
+                  DATE_FORMAT(issue_date, '%d %b %Y') AS issue_date_fmt,
+                  DATE_FORMAT(due_date, '%d %b %Y') AS due_date_fmt
+           FROM issue WHERE issue_id = ?`,
+          [insertRes.insertId],
+        );
         await conn.commit();
+
+        issuedReceipt = {
+          issueId: insertRes.insertId,
+          bookId: book.book_id,
+          bookTitle: book.title,
+          isbn: book.isbn,
+          memberId: member.member_id,
+          memberName: member.name,
+          memberType: member.member_type,
+          issueDate: createdLoan ? createdLoan.issue_date_fmt : '',
+          dueDate: createdLoan ? createdLoan.due_date_fmt : '',
+        };
       }
     } catch (err) {
       await conn.rollback();
       throw err;
     } finally {
-      conn.release(); // always give the connection back
+      conn.release();
     }
 
-    // 6. respond after the transaction is finished
     if (error) {
+      req.session.issueFormState = {
+        memberId: String(memberId),
+        bookId: String(bookId),
+        fieldErrors,
+      };
       req.flash('error', error);
       return res.redirect('/circulation/issue');
     }
-    req.flash('success', 'Book issued. Due in 14 days.');
+
+    req.session.lastIssuedLoan = issuedReceipt;
     res.redirect('/circulation/issue');
   }),
 );
@@ -230,13 +317,11 @@ router.get(
       return res.redirect('/circulation');
     }
 
-    // Check if an existing fine record exists for this issue
     const [fineRows] = await db.query('SELECT * FROM fine WHERE issue_id = ?', [
       issueId,
     ]);
     const existingFine = fineRows[0] || null;
 
-    // Fetch other currently active loans by the same member
     const otherSql = `
       SELECT
         i.issue_id,
@@ -279,7 +364,6 @@ router.post(
     try {
       await conn.beginTransaction();
 
-      // Fetch and lock issue record
       const [[issue]] = await conn.query(
         `SELECT i.issue_id, i.book_id, i.member_id, i.due_date, i.return_date,
                 DATEDIFF(CURDATE(), i.due_date) AS days_overdue,

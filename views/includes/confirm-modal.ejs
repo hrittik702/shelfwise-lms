@@ -1,24 +1,22 @@
 <dialog
   id="d"
-  class="confirm-modal rounded-4 border-0 shadow-lg p-0"
+  class="confirm-modal border-0 p-0"
   aria-labelledby="form-title"
   aria-describedby="form-message"
 >
   <div class="p-4">
-    <div class="d-flex align-items-start gap-3 mb-3">
+    <div class="d-flex align-items-center gap-3 mb-3">
       <div
         id="confirm-icon-badge"
-        class="confirm-icon-box rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+        class="confirm-icon-box d-flex align-items-center justify-content-center flex-shrink-0"
       >
-        <i id="confirm-icon" class="bi bi-shield-check fs-5"></i>
+        <i id="confirm-icon" class="bi bi-shield-check fs-5" aria-hidden="true"></i>
       </div>
       <div class="flex-grow-1 min-w-0">
-        <h3 class="h5 fw-bold mb-1 text-dark" id="form-title">
-          Please Confirm
-        </h3>
+        <h3 class="mb-0" id="form-title">Please Confirm</h3>
       </div>
     </div>
-    <p class="text-secondary small mb-0 lh-base" id="form-message">
+    <p class="mb-0" id="form-message">
       Are you sure you want to proceed?
     </p>
     <div
@@ -27,14 +25,14 @@
       <button
         type="button"
         id="cancel"
-        class="btn btn-light border px-3 py-2 fw-semibold text-secondary"
+        class="btn px-3 py-2 fw-semibold"
       >
         Cancel
       </button>
       <button
         type="button"
         id="confirm"
-        class="btn px-4 py-2 fw-semibold text-white"
+        class="btn px-4 py-2 fw-semibold"
       >
         Confirm
       </button>
@@ -54,17 +52,25 @@
     const icon = document.getElementById('confirm-icon');
 
     let pendingForm = null;
+    let triggerElement = null;
+
+    function restoreTriggerFocus() {
+      if (triggerElement && typeof triggerElement.focus === 'function' && document.contains(triggerElement)) {
+        triggerElement.focus();
+      }
+      triggerElement = null;
+    }
 
     function resetModal() {
       pendingForm = null;
       if (d.open) d.close();
+      restoreTriggerFocus();
     }
 
     document.addEventListener('submit', (e) => {
       const form = e.target;
       if (!form || !form.dataset.confirm) return;
 
-      // Ensure form passes HTML5 / Bootstrap validity before confirming
       if (typeof form.checkValidity === 'function' && !form.checkValidity()) {
         e.preventDefault();
         form.classList.add('was-validated');
@@ -75,6 +81,7 @@
       }
 
       e.preventDefault();
+      triggerElement = e.submitter || document.activeElement;
 
       const rawMsg =
         form.dataset.confirm ||
@@ -86,7 +93,6 @@
         form.dataset.btn || form.dataset.confirmButton || 'Confirm';
       const rawCancel = form.dataset.cancelBtn || 'Cancel';
 
-      // Detect variant: check explicit data-variant, else infer based on action and button text
       let variant = (
         form.dataset.variant ||
         form.dataset.confirmVariant ||
@@ -97,12 +103,12 @@
         const text = (rawBtn + ' ' + rawTitle).toLowerCase();
         if (
           action.includes('delete') ||
-          action.includes('signup') ||
           action.includes('logout') ||
-          text.includes('delete') ||
-          text.includes('sign up')
+          text.includes('delete')
         ) {
           variant = 'danger';
+        } else if (action.includes('unpay') || text.includes('revert')) {
+          variant = 'warning';
         } else {
           variant = 'success';
         }
@@ -110,13 +116,21 @@
 
       msg.textContent = rawMsg;
       title.textContent = rawTitle;
+      btnConfirm.disabled = false;
       btnConfirm.textContent = rawBtn;
       if (btnCancel) btnCancel.textContent = rawCancel;
 
-      d.classList.remove('confirm-variant-danger', 'confirm-variant-success');
+      d.classList.remove(
+        'confirm-variant-danger',
+        'confirm-variant-warning',
+        'confirm-variant-success',
+      );
       if (variant === 'danger') {
         d.classList.add('confirm-variant-danger');
         if (icon) icon.className = 'bi bi-exclamation-triangle-fill fs-5';
+      } else if (variant === 'warning') {
+        d.classList.add('confirm-variant-warning');
+        if (icon) icon.className = 'bi bi-arrow-counterclockwise fs-5';
       } else {
         d.classList.add('confirm-variant-success');
         if (icon) icon.className = 'bi bi-check-circle-fill fs-5';
@@ -125,9 +139,6 @@
       pendingForm = form;
       d.showModal();
 
-      // Dynamic focus management:
-      // Focus cancel for destructive / danger actions to prevent accidental submit on Enter
-      // Focus confirm for positive / success actions
       if (variant === 'danger' && btnCancel) {
         btnCancel.focus();
       } else if (btnConfirm) {
@@ -144,13 +155,17 @@
         if (!pendingForm) return;
         const formToSubmit = pendingForm;
         pendingForm = null;
+        triggerElement = null;
         d.close();
+        formToSubmit.dispatchEvent(
+          new CustomEvent('sw:confirmed', { bubbles: true }),
+        );
         HTMLFormElement.prototype.submit.call(formToSubmit);
       });
     }
 
-    // Dynamic dismiss on backdrop click
     d.addEventListener('click', (e) => {
+      if (e.target !== d) return;
       const rect = d.getBoundingClientRect();
       const isInDialog =
         rect.top <= e.clientY &&
@@ -162,8 +177,10 @@
       }
     });
 
-    // Native cancel and close handling
-    d.addEventListener('cancel', resetModal);
+    d.addEventListener('cancel', (e) => {
+      e.preventDefault();
+      resetModal();
+    });
     d.addEventListener('close', () => {
       pendingForm = null;
     });

@@ -1,0 +1,97 @@
+/* Only the sticky bar and open dialogs blur live content. Repeated surfaces use
+   inexpensive translucent fills; data and form controls have opaque backings. */
+:root {
+  --glass-paper: #fffdf7;
+  --glass-ink: #17382d;
+  --glass-secondary: #42594d;
+  --glass-line: #afc2b5;
+  --glass-face: linear-gradient(132deg, rgba(255,255,255,.94), rgba(245,251,239,.76) 55%, rgba(219,237,225,.84));
+  --glass-edge: inset 0 1px 0 #fff, inset 1px 0 0 rgba(255,255,255,.75),
+    inset 0 -1px 0 rgba(77,121,99,.14), 0 7px 22px -15px rgba(21,57,44,.42);
+}
+.sw-frame {
+  background: radial-gradient(ellipse 90% 640px at 100% 0%, #cfdfcf, transparent 80%),
+    radial-gradient(ellipse 74% 520px at 0% 360px, #efe2c8, transparent 82%), #f1f4ec;
+}
+.sw-work .sw-topbar, .sw-public .sw-topbar {
+  background: rgba(249,252,243,.94);
+  border-bottom-color: var(--glass-line);
+  box-shadow: inset 0 1px 0 white, 0 2px 13px #1e42300c;
+}
+@supports (backdrop-filter: blur(12px)) {
+  .sw-work .sw-topbar, .sw-public .sw-topbar {
+    background: rgba(249,252,243,.86);
+    backdrop-filter: saturate(125%) blur(12px);
+  }
+}
+.sw-sidebar {
+  background: radial-gradient(ellipse at top left, #355e4c, transparent 57%),
+    linear-gradient(156deg, #1b4234, #112e25);
+  box-shadow: inset -1px 0 0 #ffffff38;
+}
+.sw-sidebar .sw-nav-group a[aria-current] {
+  background: linear-gradient(115deg,#f4f7df,#cbdcc4);
+  color: #18372b;
+  box-shadow: var(--glass-edge);
+}
+.sw-frame .sw-login-panel, .sw-frame .sw-signup,
+.library-desk .desk-metric, .workspace-page .workspace-metric,
+.workspace-page .circ-entry-card, .workspace-page .checkout-receipt,
+.sw-frame .sw-error-card {
+  background: var(--glass-face);
+  border: 1px solid var(--glass-line);
+  box-shadow: var(--glass-edge);
+  color: var(--glass-ink);
+}
+.sw-frame .sw-login-panel {
+  padding: clamp(20px, 2.6vw, 40px);
+  border-radius: 20px;
+}
+.library-desk .desk-metric-urgent, .workspace-page .circ-entry-checkout {
+  background: linear-gradient(133deg,#fffdf7,#faeddb 62%,#f0dec8);
+  border-color: #cdb297;
+}
+.library-desk .desk-panel, .workspace-page .directory-surface,
+.workspace-page .card, .ledger-dialog .modal-content {
+  background-color: var(--glass-paper);
+  box-shadow: var(--glass-edge);
+  border-color: var(--glass-line);
+}
+.workspace-page .workspace-filters,
+.workspace-page .card .card-header,
+.workspace-page .issue-summary-header, .ledger-dialog .modal-header {
+  background: var(--glass-face) !important;
+  color: var(--glass-ink);
+  border-bottom: 1px solid var(--glass-line);
+}
+.workspace-page .card-header :is(h2,h3,i,.text-white),
+.workspace-page .issue-summary-header :is(h2,h3,i,.text-white) { color: var(--glass-ink) !important; }
+.workspace-page .card-header .text-secondary,
+.workspace-page .issue-summary-header p { color: var(--glass-secondary) !important; }
+.library-desk .desk-periods, .workspace-page .catalog-view-switch {
+  background: #e2eadd;
+  border-color: var(--glass-line);
+  box-shadow: inset 0 1px 3px #23453219;
+}
+.sw-frame :is(.form-control,.form-select,.sw-field) {
+  background-color: #fffefa;
+  border-color: #889f90;
+  color: #18362b;
+}
+.sw-frame input::placeholder { color: #57695d; opacity: 1; }
+.workspace-page, .library-desk { --desk-muted: var(--glass-secondary); }
+.sw-frame :is(.desk-metric-label,.catalog-result-summary,.record-note,.desk-panel-sub,.sw-access-note) {
+  color: var(--glass-secondary);
+}
+.workspace-page .workspace-metric dt, .library-desk .desk-metric-label {
+  font-size: .875rem;
+  font-weight: 600;
+}
+.sw-frame :is(.desk-number,.workspace-metric dd,.receipt-val) { font-variant-numeric: tabular-nums; }
+dialog#d.confirm-modal { background: var(--glass-paper); border: 1px solid var(--glass-line) !important; }
+dialog#d::backdrop { background: #152c25a3; backdrop-filter: blur(3px); }
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .sw-frame { --glass-face: var(--glass-paper); background: var(--glass-paper); }
+  .sw-frame .sw-topbar, .sw-edition .sw-edition-colophon { background: var(--glass-paper); backdrop-filter: none; }
+  dialog#d::backdrop { backdrop-filter: none; }
+}

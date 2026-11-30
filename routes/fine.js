@@ -93,10 +93,19 @@ router.get(
       activeOverdueLoansCount: Number(overdueLoansRow.active_overdue) || 0,
     };
 
+    const initialQuery = typeof req.query.q === 'string' ? req.query.q : '';
+    const initialStatus =
+      typeof req.query.status === 'string' ? req.query.status : '';
+    const initialReturned =
+      typeof req.query.returned === 'string' ? req.query.returned : '';
+
     res.render('fine/fine.ejs', {
       fines,
       stats,
       eligibleIssues,
+      initialQuery,
+      initialStatus,
+      initialReturned,
     });
   }),
 );

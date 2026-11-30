@@ -1,43 +1,80 @@
 <%
   const flashTypes = [
-  { list: typeof success !== 'undefined' ? success : [], cls: 'success', label: 'Success' },
-  { list: typeof error   !== 'undefined' ? error   : [], cls: 'danger',  label: 'Error' },
-  { list: typeof warning !== 'undefined' ? warning : [], cls: 'warning', label: 'Warning' },
-  { list: typeof info    !== 'undefined' ? info    : [], cls: 'info',    label: 'Notice' }
-];
+    { list: typeof success !== 'undefined' ? success : [], cls: 'success', icon: 'check-circle-fill', label: 'Success' },
+    { list: typeof error   !== 'undefined' ? error   : [], cls: 'danger',  icon: 'exclamation-circle-fill', label: 'Error' },
+    { list: typeof warning !== 'undefined' ? warning : [], cls: 'warning', icon: 'exclamation-triangle-fill', label: 'Warning' },
+    { list: typeof info    !== 'undefined' ? info    : [], cls: 'info',    icon: 'info-circle-fill', label: 'Notice' },
+  ];
   const hasFlash = flashTypes.some((t) => t.list && t.list.length > 0);
 %>
 
 <% if (hasFlash) { %>
   <style>
     .sw-flash-stack {
-      position: fixed;
-      top: 4.5rem;                 /* just below the navbar; adjust to your navbar height */
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 1080;
-      width: min(92vw, 520px);
+      width: 100%;
+      max-width: 1540px;
+      margin: 0 auto;
+      padding: 16px clamp(18px, 2.6vw, 42px) 0;
       display: flex;
       flex-direction: column;
       gap: 0.5rem;
-      pointer-events: none;        /* clicks pass through the empty area */
+    }
+    .sw-public .sw-flash-stack {
+      width: min(90%, 640px);
+      padding: 14px 0 0;
     }
     .sw-flash {
-      pointer-events: auto;
       margin: 0;
-      padding-right: 2.5rem;
+      display: flex;
+      align-items: flex-start;
+      gap: 0.65rem;
+      padding: 0.8rem 2.6rem 0.8rem 1rem;
+      border-radius: 12px;
+      font-family: var(--font-main, 'DM Sans', sans-serif);
+      font-size: 0.88rem;
+      font-weight: 500;
+      line-height: 1.45;
+      box-shadow: 0 3px 10px rgba(20, 44, 34, 0.07);
       opacity: 1;
       transform: translateY(0);
-      transition: opacity 0.35s ease, transform 0.35s ease;
-      animation: sw-flash-in 0.3s ease;
+      transition: opacity 0.24s ease, transform 0.24s ease;
+      animation: sw-flash-in 0.22s ease;
+    }
+    .sw-flash-success {
+      background: #eaf3e7;
+      border: 1px solid #b9d0b4;
+      color: #183c2e;
+    }
+    .sw-flash-danger {
+      background: #fcedea;
+      border: 1px solid #e4bdb2;
+      color: #6e2815;
+    }
+    .sw-flash-warning {
+      background: #fbf1da;
+      border: 1px solid #e1cb9c;
+      color: #654512;
+    }
+    .sw-flash-info {
+      background: #eaf1f3;
+      border: 1px solid #bdd0d6;
+      color: #23424c;
     }
     .sw-flash.sw-flash-hide {
       opacity: 0;
-      transform: translateY(-12px);
+      transform: translateY(-6px);
     }
     @keyframes sw-flash-in {
-      from { opacity: 0; transform: translateY(-12px); }
+      from { opacity: 0; transform: translateY(-6px); }
       to   { opacity: 1; transform: translateY(0); }
+    }
+    @media (max-width: 820px) {
+      .sw-flash-stack {
+        padding: 12px 16px 0;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .sw-flash { animation: none; transition: none; }
     }
   </style>
 
@@ -45,12 +82,18 @@
     <% flashTypes.forEach((type) => { %>
       <% if (type.list && type.list.length > 0) { %>
         <% type.list.forEach((message) => { %>
-          <div class="alert alert-<%= type.cls %> shadow position-relative sw-flash"
-               role="<%= type.cls === 'danger' ? 'alert' : 'status' %>"
-               data-duration="4000">
-            <%= message %>
-            <button type="button" class="btn-close position-absolute top-50 end-0 translate-middle-y me-3"
-                    aria-label="Close"></button>
+          <div
+            class="position-relative sw-flash sw-flash-<%= type.cls %>"
+            role="<%= type.cls === 'danger' ? 'alert' : 'status' %>"
+            data-duration="6000"
+          >
+            <i class="bi bi-<%= type.icon %> flex-shrink-0 mt-1" aria-hidden="true"></i>
+            <span><%= message %></span>
+            <button
+              type="button"
+              class="btn-close position-absolute top-50 end-0 translate-middle-y me-2"
+              aria-label="Dismiss notification"
+            ></button>
           </div>
         <% }) %>
       <% } %>
@@ -71,23 +114,25 @@
       function hide(el) {
         if (el.classList.contains('sw-flash-hide')) return;
         el.classList.add('sw-flash-hide');
-        setTimeout(function () { remove(el); }, 400);
+        setTimeout(function () { remove(el); }, 260);
       }
 
       stack.querySelectorAll('.sw-flash').forEach(function (el) {
-        const duration = Number(el.dataset.duration) || 4000;
+        const duration = Number(el.dataset.duration) || 6000;
         let timer = setTimeout(function () { hide(el); }, duration);
 
-        // pause auto-hide while the mouse is over the message
         el.addEventListener('mouseenter', function () { clearTimeout(timer); });
         el.addEventListener('mouseleave', function () {
-          timer = setTimeout(function () { hide(el); }, 1500);
+          timer = setTimeout(function () { hide(el); }, 1800);
         });
 
-        el.querySelector('.btn-close').addEventListener('click', function () {
-          clearTimeout(timer);
-          hide(el);
-        });
+        const closeBtn = el.querySelector('.btn-close');
+        if (closeBtn) {
+          closeBtn.addEventListener('click', function () {
+            clearTimeout(timer);
+            hide(el);
+          });
+        }
       });
     })();
   </script>
